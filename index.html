@@ -1,0 +1,977 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>普中51-实验板 · 3D 结构拆解与交互模型</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: radial-gradient(1200px 700px at 45% -10%, #1b2a4a 0%, #0b1220 55%, #060a12 100%);
+    color: #e8eef8; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+
+  /* ---------- top bar ---------- */
+  #topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center;
+    gap: 10px; padding: 10px 14px; background: linear-gradient(180deg, rgba(5,9,16,.96), rgba(5,9,16,.55) 78%, rgba(5,9,16,0)); }
+  .logo { width: 36px; height: 36px; border-radius: 10px; flex: 0 0 auto; display: grid; place-items: center;
+    font-weight: 800; font-size: 13px; color: #061019; background: linear-gradient(135deg, #8fd3ff, #7ee0c0); }
+  .titles { min-width: 0; }
+  .titles h1 { font-size: 14.5px; margin: 0; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+  .titles .sub { font-size: 10.5px; color: #8ea3c0; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbtns { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tb { font-family: inherit; font-size: 11.5px; color: #d7e5f7; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.14); padding: 6px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .tb:hover { background: rgba(255,255,255,.1); }
+  .tb.on { color: #061019; background: linear-gradient(135deg, #8fd3ff, #7ee0c0); border-color: transparent; font-weight: 700; }
+  .tb.warn { color: #061019; background: linear-gradient(135deg, #ffd27e, #ffb15e); border-color: transparent; font-weight: 700; }
+  .tb:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ---------- left device panel ---------- */
+  #devices { position: fixed; left: 12px; top: 66px; bottom: 96px; width: 252px; z-index: 25;
+    display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+    background: rgba(8,14,24,.72); border: 1px solid rgba(255,255,255,.1);
+    backdrop-filter: blur(10px); transition: transform .25s ease, opacity .25s ease; }
+  #devices.hidden { transform: translateX(-112%); opacity: 0; pointer-events: none; }
+  #devices .dh { padding: 9px 12px 7px; font-size: 11.5px; color: #a9bcd6;
+    border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 8px; }
+  #devices .dh b { color: #e8eef8; font-size: 12px; }
+  #devices .dh span { margin-left: auto; color: #7ee0c0; font-size: 10.5px; }
+  #devlist { overflow-y: auto; padding: 5px 6px 8px; flex: 1 1 auto; }
+  #devlist::-webkit-scrollbar { width: 6px; }
+  #devlist::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 6px; }
+  .cat { font-size: 10px; color: #6f84a2; letter-spacing: .06em; margin: 8px 6px 3px; }
+  .dev { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 7px;
+    font-size: 11.5px; color: #c9d8ea; cursor: pointer; border: 1px solid transparent; line-height: 1.25; }
+  .dev:hover { background: rgba(255,255,255,.05); }
+  .dev.active { background: rgba(126,224,192,.1); border-color: rgba(126,224,192,.35); color: #eafffa; }
+  .dev i { width: 5px; height: 5px; border-radius: 50%; background: #5b8def; flex: 0 0 auto; }
+  .dev.ext i { background: #f5b562; }
+  .dev .tag { margin-left: auto; font-size: 9.5px; color: #6f84a2; }
+  #devtip { padding: 7px 12px; border-top: 1px solid rgba(255,255,255,.07); font-size: 10px; color: #6f84a2; }
+
+  /* ---------- right keypad panel ---------- */
+  #keypad { position: fixed; right: 12px; top: 66px; width: 262px; z-index: 25;
+    display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+    background: rgba(8,14,24,.76); border: 1px solid rgba(255,255,255,.1);
+    backdrop-filter: blur(10px); transition: transform .25s ease, opacity .25s ease; }
+  #keypad.hidden { transform: translateX(114%); opacity: 0; pointer-events: none; }
+  #keypad .kh { padding: 9px 12px 7px; font-size: 11.5px; color: #cfe0f5; display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,.08); }
+  #keypad .kh b { font-size: 12px; }
+  #keypad .kh span { margin-left: auto; font-size: 10.5px; color: #ffb15e; }
+  #lcd { margin: 8px 10px 4px; padding: 8px 10px; border-radius: 8px; background: #14251a;
+    border: 1px solid #2f5f3c; color: #b6ff8a; font-family: "Consolas", monospace; font-size: 12px;
+    min-height: 52px; box-shadow: inset 0 0 18px rgba(120,255,120,.12); }
+  #lcd .l1 { opacity: .95; }
+  #lcd .l2 { color: #eaffd6; letter-spacing: .18em; margin-top: 4px; min-height: 16px; }
+  .pads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 10px 6px; }
+  .pad { font-family: inherit; font-size: 12.5px; padding: 8px 4px; border-radius: 8px; cursor: pointer;
+    color: #dbe8f8; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.13); }
+  .pad:hover { background: rgba(255,255,255,.12); }
+  .pad.fn { color: #ffd9a1; font-size: 11.5px; }
+  .pad.ok { grid-column: span 3; color: #061019; font-weight: 700;
+    background: linear-gradient(135deg, #8fd3ff, #7ee0c0); border-color: transparent; }
+  .pad.pressed { background: rgba(126,224,192,.35); border-color: rgba(126,224,192,.6); }
+  .pad:disabled { opacity: .4; cursor: not-allowed; }
+  #hintline { padding: 2px 12px 4px; font-size: 9.5px; color: #6f84a2; }
+  #errline { min-height: 18px; padding: 0 12px 8px; font-size: 11px; color: #ff8a8a; }
+  #errline.flash { animation: shake .32s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+  /* ---------- 3D labels ---------- */
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 18; }
+  .lab { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px;
+    font-size: 10.5px; color: #dceafb; background: rgba(6,12,22,.8); border: 1px solid rgba(126,224,192,.35);
+    padding: 3px 8px 3px 4px; border-radius: 999px; white-space: nowrap; pointer-events: auto; cursor: pointer;
+    transform: translate(-50%, -100%); opacity: 0; transition: opacity .2s ease; }
+  .lab .n { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
+    background: #5b8def; color: #05101d; font-weight: 800; font-size: 9.5px; }
+  .lab.info .n { background: #ffd27e; }
+  .lab.info { border-color: rgba(255,210,126,.4); }
+  .lab.show { opacity: 1; }
+
+  /* ---------- bottom bar ---------- */
+  #bottombar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 28; display: flex; align-items: center;
+    gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, rgba(5,9,16,.95), rgba(5,9,16,.6) 70%, rgba(5,9,16,0)); }
+  .sliderwrap { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .sliderwrap label { font-size: 11px; color: #8ea3c0; white-space: nowrap; }
+  #slider { flex: 1 1 auto; min-width: 60px; accent-color: #7ee0c0; }
+  #pctv { font-size: 11px; color: #7ee0c0; min-width: 34px; text-align: right; }
+  .bb { font-family: inherit; font-size: 11.5px; color: #d7e5f7; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.14); padding: 7px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .bb.on { color: #061019; background: linear-gradient(135deg, #8fd3ff, #7ee0c0); border-color: transparent; font-weight: 700; }
+
+  #toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(8px); z-index: 40;
+    background: rgba(8,16,28,.94); border: 1px solid rgba(126,224,192,.4); color: #c9f7e8;
+    padding: 8px 16px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  #loading { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: rgba(4,8,14,.94); transition: opacity .45s ease; }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  #loading .ttl { font-size: 13px; color: #cfe0f5; margin-bottom: 13px; }
+  #loading .bar { width: 240px; height: 4px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
+  #loading .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #5b8def, #7ee0c0); }
+  #loading .pct { font-size: 11px; color: #8ea3c0; margin-top: 9px; text-align: center; }
+
+  @media (max-width: 980px) {
+    .titles { flex: 1 1 auto; min-width: 0; }
+    .titles h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .logo { width: 30px; height: 30px; font-size: 11px; }
+    .topbtns { max-width: 52vw; }
+    .lab { font-size: 9px; padding: 2px 6px 2px 3px; }
+    .lab .n { width: 12px; height: 12px; font-size: 8px; }
+    #btnExport, #btnPpt { display: none; }
+    .tb { font-size: 10.5px; padding: 5px 7px; flex: 0 0 auto; }
+    .topbtns { gap: 4px; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; max-width: 60vw; padding-bottom: 2px; }
+    .topbtns::-webkit-scrollbar { display: none; }
+    .titles .sub { display: none; }
+    .titles h1 { font-size: 12.5px; }
+    #devices { display: none; }
+    #keypad { right: 8px; left: auto; width: min(262px, 92vw); top: 60px; }
+    #bottombar { gap: 7px; }
+    .bb { padding: 7px 9px; font-size: 11px; }
+    .lab { font-size: 9.5px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+
+<div id="topbar">
+  <div class="logo">51</div>
+  <div class="titles">
+    <h1>普中51-实验板 · 3D 结构拆解与交互模型</h1>
+    <div class="sub">130×110mm 高密度蓝色 PCB · USB 5V 供电 · 1602A + 5V继电器 + 5V电磁锁 + USB(5V3A)供电</div>
+  </div>
+  <div class="topbtns">
+    <button class="tb" id="btnGlobal">全局视角</button>
+    <button class="tb" id="btnGod">上帝视角</button>
+    <button class="tb" id="btnDevices">器件清单</button>
+    <button class="tb on" id="btnLabels">模块标注：开</button>
+    <button class="tb on" id="btnKeypad">密码操作：开</button>
+    <button class="tb warn" id="btnDemo">演示开锁</button>
+    <a class="tb" id="btnExport" href="./model.glb" download="prechin_51_lock_5v_detailed.glb">导出 .GLB（PPT用）</a>
+    <button class="tb" id="btnPpt" disabled title="请在本地打开配套 PPT">PPT 演示稿</button>
+  </div>
+</div>
+
+<div id="devices">
+  <div class="dh"><b>全部器件清单</b><span id="devCount">17 项</span></div>
+  <div id="devlist"></div>
+  <div id="devtip">点击器件可聚焦查看 · 点击空白处恢复视角</div>
+</div>
+
+<div id="keypad">
+  <div class="kh"><b>密码锁输入演示</b><span id="lockState">已上锁</span></div>
+  <div id="lcd"><div class="l1">Enter Password:</div><div class="l2" id="lcdInput">—</div></div>
+  <div class="pads" id="pads">
+    <button class="pad" data-k="1">1</button><button class="pad" data-k="2">2</button><button class="pad" data-k="3">3</button>
+    <button class="pad" data-k="4">4</button><button class="pad" data-k="5">5</button><button class="pad" data-k="6">6</button>
+    <button class="pad" data-k="7">7</button><button class="pad" data-k="8">8</button><button class="pad" data-k="9">9</button>
+    <button class="pad fn" data-k="back">退格</button><button class="pad fn" data-k="clear">清空</button><button class="pad fn" data-k="lock">上锁</button>
+    <button class="pad fn" data-k="change">改变</button><button class="pad" data-k="0">0</button><button class="pad fn" data-k="reset">复位</button>
+    <button class="pad ok" data-k="ok">确 认</button>
+  </div>
+  <div id="errline"></div>
+  <div id="hintline">默认密码：123456 ｜ AT24C02 掉电保存</div>
+</div>
+
+<div id="bottombar">
+  <div class="sliderwrap">
+    <label>拆解程度</label>
+    <input id="slider" type="range" min="0" max="100" value="0" step="1" />
+    <span id="pctv">0%</span>
+  </div>
+  <button class="bb" id="btnExplode">结构拆解</button>
+  <button class="bb" id="btnAssemble">装配复原</button>
+</div>
+
+<div id="toast"></div>
+
+<div id="loading">
+  <div>
+    <div class="ttl">正在加载 3D 模型（2.26 MB · 246 个部件）…</div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="pct" id="pct">0%</div>
+  </div>
+</div>
+
+<script src="./three.min.js"></script>
+<script src="./GLTFLoader.js"></script>
+<script src="./OrbitControls.js"></script>
+<script>
+(function () {
+  "use strict";
+  window.addEventListener("error", function (e) {
+    var s = document.getElementById("lockState");
+    if (s) s.textContent = "ERR: " + (e.message || "?");
+  });
+
+  var MODULES = [
+    { key: "pcb_base", cn: "蓝色 PCB 底板", cat: "核心", desc: "130×110mm 高密度蓝色 PCB，承载并连接全部功能模块。" },
+    { key: "stc_mcu", cn: "STC 单片机 + 40 脚锁紧座", cat: "核心", desc: "主控单元：扫描键盘、校验密码、驱动显示、继电器与电磁锁。" },
+    { key: "at24c02", cn: "AT24C02 存储器（EEPROM）", cat: "核心", desc: "掉电保存密码与设置参数，断电不丢失。" },
+    { key: "matrix_keypad", cn: "4×4 矩阵键盘（S1-S16）", cat: "输入", desc: "密码输入按键阵列，行列扫描识别按下的数字键。" },
+    { key: "indep_keys", cn: "独立按键 K1-K4", cat: "输入", desc: "功能按键，用于确认、取消、上锁/开锁等操作。" },
+    { key: "seg7_display", cn: "8 位共阴数码管", cat: "输出", desc: "显示输入位数、状态码或倒计时等信息。" },
+    { key: "led_bar", cn: "8 路 LED 模块（D1-D8）", cat: "输出", desc: "电源、开锁、报警等状态指示。" },
+    { key: "ir_ds18b20", cn: "红外接收头 + DS18B20 温度传感器", cat: "传感", desc: "红外遥控接收与环境温度采集。" },
+    { key: "ds1302_rtc", cn: "DS1302 时钟芯片 + 32.768kHz 晶振", cat: "传感", desc: "提供时间基准，可为开锁记录打时间戳。" },
+    { key: "ad_da_mod", cn: "AD/DA 模块（光敏+电位器+转换芯片）", cat: "传感", desc: "模拟量与数字量相互转换，可做光强/电压采样。" },
+    { key: "power_sec", cn: "电源部分（USB-C + 蓝帽开关 + 复位键）", cat: "电源", desc: "电源输入与开关、复位电路。" },
+    { key: "headers_jumpers", cn: "排针 / LCD 排母 / 跳线帽", cat: "电源", desc: "模块扩展接口与功能选择跳线。" },
+    { key: "ext_lcd1602", cn: "外接-LCD1602A 液晶屏", cat: "外接", desc: "字符液晶屏，显示 Enter Password 与开锁状态。", ext: true },
+    { key: "ext_relay", cn: "外接-蓝色 5V 继电器模块", cat: "外接", desc: "单片机弱电信号驱动继电器，控制电磁锁通断。", ext: true },
+    { key: "ext_lock", cn: "外接-5V 电磁锁", cat: "外接", desc: "开锁执行端：通电后线圈吸合、锁舌动作完成开锁。", ext: true },
+    { key: "ext_lock_pwr", cn: "外接-USB 电源（5V 3A）", cat: "外接", desc: "USB 5V/3A 适配器，为电磁锁提供大电流驱动电源。", ext: true },
+    { key: "Connecting_Wires_5V", cn: "连接导线（5V 供电/信号）", cat: "外接", desc: "板卡、继电器、锁体与电源之间的供电与信号连线。", ext: true }
+  ];
+  var MODMAP = {};
+  MODULES.forEach(function (m) { MODMAP[m.key] = m; });
+
+  var LABELS = [
+    { key: "seg7_display", n: "1", text: "8 位数码管" },
+    { key: "ext_lcd1602", n: "2", text: "LCD1602A 屏" },
+    { key: "matrix_keypad", n: "3", text: "4×4 矩阵键盘" },
+    { key: "stc_mcu", n: "4", text: "STC89C52 主控" },
+    { key: "ext_lock", n: "5", text: "5V 电磁锁" },
+    { key: "ext_relay", n: "6", text: "5V 继电器（P3.1）" },
+    { key: "ext_lock_pwr", n: "7", text: "USB 5V3A 供电" },
+    { key: "led_bar", n: "8", text: "8 路 LED 指示灯" },
+    { key: "power_sec", n: "i", text: "主控 USB-C 供电", info: true },
+    { key: "at24c02", n: "i", text: "AT24C02 存储芯片", info: true },
+    { key: "ir_ds18b20", n: "i", text: "红外接收头", info: true },
+    { key: "ds1302_rtc", n: "i", text: "DS1302 时钟", info: true },
+    { key: "ad_da_mod", n: "i", text: "AD/DA 模块", info: true },
+    { key: "indep_keys", n: "i", text: "独立按键", info: true }
+  ];
+
+  var stage = document.getElementById("stage");
+  var labelsEl = document.getElementById("labels");
+  var listEl = document.getElementById("devlist");
+  var statusLock = document.getElementById("lockState");
+  var lcdInput = document.getElementById("lcdInput");
+  var errline = document.getElementById("errline");
+  var slider = document.getElementById("slider");
+  var pctv = document.getElementById("pctv");
+  var toastEl = document.getElementById("toast");
+  var loadingEl = document.getElementById("loading");
+  var barEl = document.getElementById("bar");
+  var pctEl = document.getElementById("pct");
+
+  // ---------- three.js ----------
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 8000);
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.autoRotate = false;
+  controls.minDistance = 2;
+  controls.maxDistance = 500;
+  controls.screenSpacePanning = true;
+
+  scene.environment = makeStudioEnv(renderer);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.06));
+  scene.add(new THREE.HemisphereLight(0xdfeaff, 0x18222e, 0.22));
+  var keyLight = new THREE.DirectionalLight(0xfff3e2, 3.2);
+  keyLight.position.set(9, 16, 11); scene.add(keyLight);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.normalBias = 0.02;
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 160;
+  var fillLight = new THREE.DirectionalLight(0xa9c8ff, 0.26);
+  fillLight.position.set(-11, 7, -9); scene.add(fillLight);
+  var rimLight = new THREE.DirectionalLight(0xffe2b8, 0.5);
+  rimLight.position.set(0, 6, -14); scene.add(rimLight);
+  var groundShadow = null;
+
+  function makeStudioEnv(renderer) {
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    var envScene = new THREE.Scene();
+    var c = document.createElement("canvas"); c.width = 64; c.height = 256;
+    var g = c.getContext("2d");
+    var grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, "#8fa9c9"); grad.addColorStop(0.45, "#2b3d52"); grad.addColorStop(1, "#0a111b");
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 256);
+    var bgTex = new THREE.CanvasTexture(c);
+    var sphere = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16),
+      new THREE.MeshBasicMaterial({ map: bgTex, side: THREE.BackSide }));
+    envScene.add(sphere);
+    function panel(color, x, y, z, sx, sy, rx, ry) {
+      var p = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy),
+        new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
+      p.position.set(x, y, z); p.rotation.set(rx, ry, 0); envScene.add(p);
+    }
+    panel(0xfff8ec, 0, 42, 8, 44, 20, Math.PI / 2.4, 0);
+    panel(0xbfd7ff, -38, 14, -18, 28, 22, 0, Math.PI / 2.2);
+    panel(0xffe4bd, 38, 12, 6, 24, 18, 0, -Math.PI / 2.2);
+    var rt = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    sphere.geometry.dispose(); sphere.material.map.dispose(); sphere.material.dispose();
+    return rt.texture;
+  }
+
+  var model = null, modules = [], modMap = {};
+  var homeBox = null, explodeBox = null, modelCenter = new THREE.Vector3(), maxDim = 10;
+  var grid = null, shadowMesh = null;
+  var factor = 0, factorTween = null;
+  var helper = null, activeName = null;
+  var labelsOn = true, keypadOn = true;
+  var unlocked = false, busy = false;
+  var password = "123456", input = "", changeMode = false;
+  var currentOn = false, wireCurves = [], wireSprites = [];
+  var camTween = null, posTweens = [], colorTweens = [], clock = new THREE.Clock();
+
+  function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function toast(text, ms) {
+    toastEl.textContent = text; toastEl.classList.add("show");
+    clearTimeout(toastEl._tid);
+    toastEl._tid = setTimeout(function () { toastEl.classList.remove("show"); }, ms || 2000);
+  }
+  var ac = null;
+  function beep(freq, dur, type, gain) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || "square"; o.frequency.value = freq;
+      g.gain.value = gain || 0.03;
+      o.connect(g); g.connect(ac.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + (dur || 0.08));
+      o.stop(ac.currentTime + (dur || 0.08) + 0.02);
+    } catch (e) {}
+  }
+  function tweenPos(vec, to, dur) {
+    for (var i = posTweens.length - 1; i >= 0; i--) if (posTweens[i].vec === vec) posTweens.splice(i, 1);
+    posTweens.push({ vec: vec, from: vec.clone(), to: to.clone(), t: 0, dur: Math.max(1, dur || 300) });
+  }
+  function tweenColor(color, to, dur) {
+    colorTweens.push({ c: color, f: color.clone(), to: to.clone(), t: 0, dur: Math.max(1, dur || 250) });
+  }
+  function tweenCamera(pos, target, dur) {
+    if (!dur) { camera.position.copy(pos); controls.target.copy(target); camTween = null; return; }
+    camTween = { p0: camera.position.clone(), p1: pos.clone(), t0: controls.target.clone(), t1: target.clone(), t: 0, dur: dur };
+  }
+
+  // ---------- load ----------
+  setTimeout(function () { if (!model) pctEl.textContent = '加载较慢…如长时间无响应，请刷新页面或直接下载原文件'; }, 20000);
+  var loader = new THREE.GLTFLoader();
+  loader.load("./model.glb", function (gltf) {
+    model = gltf.scene;
+    model.traverse(function (o) {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        var mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        mats.forEach(function (m) {
+          if (!m) return;
+          m.side = THREE.FrontSide;
+          if (m.toneMapped !== undefined) m.toneMapped = true;
+          if (m.isMeshStandardMaterial) {
+            if (m.metalness !== undefined && m.metalness > 0.5) {
+              m.roughness = Math.min(0.46, Math.max(0.3, m.roughness || 0.4));
+              m.envMapIntensity = 0.8;
+            } else {
+              m.roughness = Math.min(0.7, Math.max(0.45, (m.roughness || 0.5) * 1.15));
+              m.metalness = Math.min(0.22, m.metalness || 0);
+              m.envMapIntensity = 0.26;
+            }
+            m.needsUpdate = true;
+          }
+        });
+      }
+    });
+    scene.add(model);
+
+    homeBox = new THREE.Box3().setFromObject(model);
+    homeBox.getCenter(modelCenter);
+    var size = homeBox.getSize(new THREE.Vector3());
+    maxDim = Math.max(size.x, size.y, size.z) || 10;
+    keyLight.target.position.copy(modelCenter); scene.add(keyLight.target);
+    keyLight.position.set(modelCenter.x + maxDim * 0.75, modelCenter.y + maxDim * 1.25, modelCenter.z + maxDim * 0.85);
+    keyLight.shadow.camera.left = -maxDim * 0.95;
+    keyLight.shadow.camera.right = maxDim * 0.95;
+    keyLight.shadow.camera.top = maxDim * 0.95;
+    keyLight.shadow.camera.bottom = -maxDim * 0.95;
+    keyLight.shadow.camera.updateProjectionMatrix();
+
+    // ground grid + contact shadow
+    grid = new THREE.GridHelper(maxDim * 3.4, 44, 0x2f6f8f, 0x1d3a52);
+    grid.position.set(modelCenter.x, homeBox.min.y - 0.06, modelCenter.z);
+    grid.material.transparent = true; grid.material.opacity = 0.35;
+    scene.add(grid);
+    shadowMesh = makeShadow();
+    shadowMesh.position.set(modelCenter.x, homeBox.min.y + 0.005, modelCenter.z);
+    var sc = maxDim * 0.6; shadowMesh.scale.set(sc, sc, 1);
+    scene.add(shadowMesh);
+    shadowMesh.material.opacity = 0.6;
+    groundShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(maxDim * 8, maxDim * 8),
+      new THREE.ShadowMaterial({ opacity: 0.6 })
+    );
+    groundShadow.rotation.x = -Math.PI / 2;
+    groundShadow.position.set(modelCenter.x, homeBox.min.y - 0.02, modelCenter.z);
+    groundShadow.receiveShadow = true;
+    scene.add(groundShadow);
+
+
+    // collect modules
+    var known = {}; MODULES.forEach(function (m) { known[m.key] = true; });
+    model.traverse(function (o) {
+      if (o.name && known[o.name] && !modMap[o.name]) { modMap[o.name] = o; modules.push(o); }
+    });
+    modules.sort(function (a, b) {
+      return MODULES.findIndex(function (m) { return m.key === a.name; }) -
+             MODULES.findIndex(function (m) { return m.key === b.name; });
+    });
+
+    buildDeviceList();
+    buildLabels();
+    buildExplodeTargets();
+    buildCurrentFlow();
+    fitHome(0);
+    loadingEl.classList.add("hide");
+    lockStateUI();
+    if (window.innerWidth <= 980) {
+      document.getElementById("keypad").classList.add("hidden");
+      keypadOn = false;
+      document.getElementById("btnKeypad").classList.remove("on");
+      labelsOn = true; toggleLabels(false);
+    }
+    if (window.innerWidth <= 980) document.getElementById("devices").classList.add("hidden");
+
+    // debug demos
+    var q = new URLSearchParams(location.search);
+    if (q.get("demo") === "unlock") setTimeout(autoUnlock, 700);
+    if (q.get("demo") === "explode") applyFactor(1, 900);
+    if (q.get("labels") === "0") toggleLabels(false);
+  }, function (xhr) {
+    if (xhr.total) {
+      var p = Math.min(100, Math.round(xhr.loaded / xhr.total * 100));
+      barEl.style.width = p + "%"; pctEl.textContent = p + "%";
+    } else pctEl.textContent = (xhr.loaded / 1048576).toFixed(1) + " MB";
+  }, function (err) { console.error(err); pctEl.textContent = "加载失败，请刷新或直接下载原文件。"; });
+
+  function makeShadow() {
+    var c = document.createElement("canvas"); c.width = c.height = 256;
+    var g = c.getContext("2d");
+    var grad = g.createRadialGradient(128, 128, 8, 128, 128, 126);
+    grad.addColorStop(0, "rgba(0,0,0,0.5)"); grad.addColorStop(0.5, "rgba(0,0,0,0.2)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    var tex = new THREE.CanvasTexture(c);
+    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    mesh.rotation.x = -Math.PI / 2; mesh.renderOrder = -1;
+    return mesh;
+  }
+
+  // ---------- device list ----------
+  function buildDeviceList() {
+    listEl.innerHTML = "";
+    var cats = [];
+    MODULES.forEach(function (m) { if (cats.indexOf(m.cat) < 0) cats.push(m.cat); });
+    cats.forEach(function (c) {
+      var ch = document.createElement("div"); ch.className = "cat"; ch.textContent = c;
+      listEl.appendChild(ch);
+      MODULES.filter(function (m) { return m.cat === c; }).forEach(function (m) {
+        var el = document.createElement("div");
+        el.className = "dev" + (m.ext ? " ext" : "");
+        el.dataset.key = m.key;
+        el.innerHTML = '<i></i><span>' + m.cn + '</span>';
+        el.addEventListener("click", function () { focusModule(m.key); });
+        m.listEl = el;
+        listEl.appendChild(el);
+      });
+    });
+    document.getElementById("devCount").textContent = modules.length + " 项";
+  }
+
+  function focusModule(name) {
+    var m = modMap[name];
+    if (!m) return;
+    activeName = name;
+    MODULES.forEach(function (x) { if (x.listEl) x.listEl.classList.toggle("active", x.key === name); });
+    if (helper) { scene.remove(helper); helper.geometry.dispose(); helper.material.dispose(); helper = null; }
+    helper = new THREE.BoxHelper(m, 0x7ee0c0); helper.material.transparent = true; helper.material.opacity = 0.9;
+    scene.add(helper);
+    var box = new THREE.Box3().setFromObject(m);
+    var c = box.getCenter(new THREE.Vector3());
+    var sz = box.getSize(new THREE.Vector3()).length();
+    var dir = new THREE.Vector3(0.9, 0.62, 1.25).normalize();
+    tweenCamera(c.clone().add(dir.multiplyScalar(Math.max(sz * 2.0, 3.2))), c, 800);
+    var meta = MODMAP[name];
+    toast((meta ? meta.cn : name) + " · 已聚焦", 1600);
+  }
+  function clearFocus() {
+    activeName = null;
+    MODULES.forEach(function (x) { if (x.listEl) x.listEl.classList.remove("active"); });
+    if (helper) { scene.remove(helper); helper = null; }
+    fitHome(850);
+  }
+
+  // ---------- labels ----------
+  function buildLabels() {
+    labelsEl.innerHTML = "";
+    LABELS.forEach(function (sp) {
+      var m = modMap[sp.key];
+      if (!m) return;
+      var el = document.createElement("div");
+      el.className = "lab" + (sp.info ? " info" : "");
+      el.innerHTML = '<span class="n">' + sp.n + '</span><span>' + sp.text + '</span>';
+      el.addEventListener("click", function (e) { e.stopPropagation(); focusModule(sp.key); });
+      labelsEl.appendChild(el);
+      var box = new THREE.Box3().setFromObject(m);
+      var c = box.getCenter(new THREE.Vector3());
+      var wp = m.getWorldPosition(new THREE.Vector3());
+      sp.el = el;
+      sp.offset = c.clone().sub(wp);
+      sp.deltaY = box.getSize(new THREE.Vector3()).y * 0.5 + 0.25;
+    });
+  }
+
+  function updateLabels() {
+    if (!labelsOn) return;
+    var w = window.innerWidth, h = window.innerHeight;
+    LABELS.forEach(function (sp) {
+      if (!sp.el) return;
+      var m = modMap[sp.key];
+      if (!m) return;
+      var p = m.getWorldPosition(new THREE.Vector3()).add(sp.offset);
+      p.y += sp.deltaY;
+      p.project(camera);
+      if (p.z > 1 || p.z < -1) { sp.el.classList.remove("show"); return; }
+      var x = (p.x * 0.5 + 0.5) * w, y = (-p.y * 0.5 + 0.5) * h;
+      sp.el.style.transform = "translate(-50%,-100%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+      sp.el.classList.add("show");
+    });
+  }
+
+  // ---------- camera presets ----------
+  function fitBox(box, pad, dur, dir) {
+    pad = pad || 1.24;
+    var c = box.getCenter(new THREE.Vector3());
+    var s = box.getSize(new THREE.Vector3());
+    var fovV = camera.fov * Math.PI / 180;
+    var fovH = 2 * Math.atan(Math.tan(fovV / 2) * camera.aspect);
+    var dist = Math.max((s.y / 2) / Math.tan(fovV / 2), (s.x / 2) / Math.tan(fovH / 2)) * pad;
+    var d = (dir || new THREE.Vector3(0.95, 0.62, 1.4)).clone().normalize();
+    var lateral = false;
+    var right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
+    if (lateral) c.add(right.multiplyScalar(s.x * 0.1));
+    tweenCamera(c.clone().add(d.multiplyScalar(dist * 1.02)), c, dur === undefined ? 900 : dur);
+  }
+  function fitHome(dur) { fitBox(homeBox, window.innerWidth <= 980 ? 1.08 : 1.42, dur); }
+
+  // ---------- explode / disassembly ----------
+  function buildExplodeTargets() {
+    var n = modules.length;
+    modules.forEach(function (m, i) {
+      m.userData.basePos = m.position.clone();
+      var box = new THREE.Box3().setFromObject(m);
+      var c = box.getCenter(new THREE.Vector3());
+      var dir = c.clone().sub(modelCenter); dir.y = 0;
+      if (dir.length() < 0.5) { var a = i / n * Math.PI * 2; dir.set(Math.cos(a), 0, Math.sin(a)); }
+      dir.normalize();
+      var pq = new THREE.Quaternion(); m.parent.getWorldQuaternion(pq);
+      var inv = pq.clone().invert();
+      var dirL = dir.clone().applyQuaternion(inv);
+      var upL = new THREE.Vector3(0, 1, 0).applyQuaternion(inv);
+      var isExt = /^ext_/.test(m.name);
+      var k = i / n, off;
+      if (m.name === "pcb_base") off = new THREE.Vector3(0, 0, 0);
+      else if (m.name === "Connecting_Wires_5V") off = dirL.clone().multiplyScalar(8.5).add(upL.clone().multiplyScalar(2.0));
+      else if (isExt) off = dirL.clone().multiplyScalar(5.2 + (i % 3) * 1.7).add(upL.clone().multiplyScalar(2.2 + (i % 2) * 1.5));
+      else off = dirL.clone().multiplyScalar(2.6 + k * 2.6).add(upL.clone().multiplyScalar(3.6 + k * 3.4));
+      m.userData.explodeTarget = m.userData.basePos.clone().add(off);
+    });
+    var saved = modules.map(function (m) { return m.position.clone(); });
+    modules.forEach(function (m) { if (m.userData.explodeTarget) m.position.copy(m.userData.explodeTarget); });
+    explodeBox = new THREE.Box3().setFromObject(model);
+    modules.forEach(function (m, i) { m.position.copy(saved[i]); });
+  }
+
+  function setFactor(t) {
+    factor = Math.max(0, Math.min(1, t));
+    modules.forEach(function (m) {
+      if (!m.userData.basePos) return;
+      m.position.lerpVectors(m.userData.basePos, m.userData.explodeTarget || m.userData.basePos, factor);
+    });
+    slider.value = Math.round(factor * 100);
+    pctv.textContent = Math.round(factor * 100) + "%";
+    document.getElementById("btnExplode").classList.toggle("on", factor > 0.02);
+    document.getElementById("btnAssemble").classList.toggle("on", factor >= 0.98);
+  }
+  var factorTween = null;
+  function applyFactor(target, dur) {
+    if (!dur) { setFactor(target); factorTween = null; return; }
+    factorTween = { from: factor, to: target, t: 0, dur: dur };
+  }
+
+  // ---------- current flow (runs along the real 5V wires) ----------
+  function makeGlowTexture() {
+    if (makeGlowTexture._tex) return makeGlowTexture._tex;
+    var c = document.createElement("canvas");
+    c.width = c.height = 64;
+    var g = c.getContext("2d");
+    var grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.35, "rgba(255,240,175,0.95)");
+    grad.addColorStop(1, "rgba(255,205,90,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    var tex = new THREE.CanvasTexture(c);
+    makeGlowTexture._tex = tex;
+    return tex;
+  }
+
+  function clearWireSprites() {
+    wireSprites.forEach(function (sp) {
+      scene.remove(sp);
+      if (sp.material) sp.material.dispose();
+    });
+    wireSprites = [];
+    wireCurves = [];
+  }
+
+  function buildCurrentFlow() {
+    clearWireSprites();
+  }
+
+  function buildWirePaths() {
+    clearWireSprites();
+    var wires = modMap["Connecting_Wires_5V"];
+    if (!wires) return;
+    model.updateMatrixWorld(true);
+    var v = new THREE.Vector3();
+    var meshes = [];
+    wires.traverse(function (o) {
+      if (o.isMesh && o.geometry && o.geometry.attributes.position) meshes.push(o);
+    });
+    meshes.forEach(function (mesh) {
+      var pos = mesh.geometry.attributes.position;
+      var pts = [];
+      for (var i = 0; i < pos.count; i++) {
+        v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(mesh.matrixWorld);
+        pts.push(v.clone());
+      }
+      if (pts.length < 3) return;
+      var box = new THREE.Box3().setFromPoints(pts);
+      var size = box.getSize(new THREE.Vector3());
+      var axis = (size.x >= size.y && size.x >= size.z) ? "x" : (size.y >= size.z ? "y" : "z");
+      pts.sort(function (a, b) { return a[axis] - b[axis]; });
+      var bins = 26;
+      var lo = box.min[axis], span = (box.max[axis] - lo) || 1;
+      var buckets = [];
+      for (var b = 0; b < bins; b++) buckets.push([]);
+      pts.forEach(function (pt) {
+        var k = Math.floor((pt[axis] - lo) / span * (bins - 1));
+        k = Math.max(0, Math.min(bins - 1, k));
+        buckets[k].push(pt);
+      });
+      var centers = [];
+      buckets.forEach(function (arr) {
+        if (!arr.length) return;
+        var c = new THREE.Vector3();
+        arr.forEach(function (pt) { c.add(pt); });
+        c.multiplyScalar(1 / arr.length);
+        centers.push(c);
+      });
+      if (centers.length < 3) return;
+      var curve = new THREE.CatmullRomCurve3(centers, false, "catmullrom", 0.35);
+      wireCurves.push(curve);
+      var len = curve.getLength();
+      var count = Math.max(3, Math.round(len * 1.2));
+      for (var j = 0; j < count; j++) {
+        var mat = new THREE.SpriteMaterial({
+          map: makeGlowTexture(),
+          color: (j % 2 ? 0x9fe8ff : 0xffdf8a),
+          transparent: true, opacity: 0.95,
+          depthTest: false, depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        var sp = new THREE.Sprite(mat);
+        var baseScale = Math.max(0.24, maxDim * 0.015);
+        sp.scale.set(baseScale, baseScale, 1);
+        sp.renderOrder = 20;
+        sp.userData.curve = curve;
+        sp.userData.baseScale = baseScale;
+        sp.userData.off = j / count;
+        sp.visible = false;
+        scene.add(sp);
+        wireSprites.push(sp);
+      }
+    });
+  }
+
+  function setCurrent(on) {
+    currentOn = on;
+    if (on) {
+      buildWirePaths();
+      wireSprites.forEach(function (sp) { sp.visible = true; });
+      pulse(modMap["Connecting_Wires_5V"], 0x9fe8cf, 320);
+    } else {
+      wireSprites.forEach(function (sp) { sp.visible = false; });
+    }
+  }
+
+  function updateWireCurrent() {
+    wireSprites.forEach(function (sp) {
+      var c = sp.userData.curve;
+      if (!c) return;
+      var t = (sp.userData.off + clock.elapsedTime * 0.20) % 1;
+      c.getPointAt(t, sp.position);
+      var k = 1 + 0.16 * Math.sin(clock.elapsedTime * 11 + sp.userData.off * 18);
+      var sc = sp.userData.baseScale * k;
+      sp.scale.set(sc, sc, 1);
+    });
+  }
+
+  // ---------- lock / unlock ----------
+  function lockStateUI() {
+    var el = document.getElementById("lockState");
+    if (unlocked) { el.textContent = "已开锁"; el.style.color = "#9fe8cf"; lcdInput.textContent = "Unlocked!"; }
+    else { el.textContent = "已上锁"; el.style.color = "#ffb15e"; lcdInput.textContent = input ? "•".repeat(input.length) : "—"; }
+  }
+  function showErr(text) {
+    errline.textContent = text || "";
+    if (text) { errline.classList.remove("flash"); void errline.offsetWidth; errline.classList.add("flash"); }
+  }
+  function pulse(m, color, ms) {
+    if (!m) return;
+    var targets = [];
+    m.traverse(function (o) { if (o.isMesh && o.material && o.material.color) targets.push({ o: o, base: o.material.color.clone() }); });
+    var to = new THREE.Color(color || 0xffffff);
+    targets.forEach(function (t) { tweenColor(t.o.material.color, t.base.clone().lerp(to, 0.7), ms || 240); });
+    setTimeout(function () { targets.forEach(function (t) { tweenColor(t.o.material.color, t.base, 340); }); }, (ms || 240) + 140);
+  }
+  function latchMesh() {
+    var lock = modMap["ext_lock"]; if (!lock) return null;
+    var best = null, bestScore = -1;
+    lock.traverse(function (o) {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      var col = o.material.color, bright = (col.r + col.g + col.b) / 3;
+      var sz = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).length();
+      var score = bright * 2 + Math.min(sz, 3) * 0.4;
+      if (bright > 0.5 && score > bestScore) { bestScore = score; best = o; }
+    });
+    return best;
+  }
+  function slideLatch(open) {
+    var latch = latchMesh(); if (!latch) return;
+    if (!latch.userData.basePos) latch.userData.basePos = latch.position.clone();
+    var lock = modMap["ext_lock"];
+    var lc = new THREE.Box3().setFromObject(lock).getCenter(new THREE.Vector3());
+    var latchC = new THREE.Box3().setFromObject(latch).getCenter(new THREE.Vector3());
+    var dirW = latchC.sub(lc); if (dirW.length() < 0.05) dirW.set(1, 0, 0);
+    dirW.normalize();
+    var pq = new THREE.Quaternion(); latch.parent.getWorldQuaternion(pq);
+    var dirL = dirW.applyQuaternion(pq.clone().invert());
+    tweenPos(latch.position, latch.userData.basePos.clone().add(dirL.multiplyScalar(open ? 1.2 : 0)), open ? 280 : 220);
+  }
+  function pressCap(cap) {
+    if (!cap.userData.basePos) cap.userData.basePos = cap.position.clone();
+    var pq = new THREE.Quaternion(); cap.parent.getWorldQuaternion(pq);
+    var downL = new THREE.Vector3(0, -1, 0).applyQuaternion(pq.clone().invert());
+    tweenPos(cap.position, cap.userData.basePos.clone().add(downL.multiplyScalar(0.085)), 70);
+    setTimeout(function () { tweenPos(cap.position, cap.userData.basePos, 130); }, 150);
+  }
+  function keypadCaps() {
+    var kp = modMap["matrix_keypad"]; if (!kp) return [];
+    var caps = []; kp.traverse(function (o) { if (o.isMesh) caps.push(o); });
+    return caps.filter(function (o, i) { return i % 2 === 0; });
+  }
+  function doUnlock(auto) {
+    if (busy) return;
+    if (unlocked) { toast("已是开锁状态"); return; }
+    busy = true;
+    document.getElementById("btnDemo").disabled = true;
+    pressCap(keypadCaps()[(input.length || 1) % keypadCaps().length]);
+    beep(880, 0.1, "sine", 0.05);
+    setTimeout(function () {
+      unlocked = true; busy = false;
+      document.getElementById("btnDemo").disabled = false;
+      statusLock.textContent = "已开锁";
+      lockStateUI();
+      slideLatch(true);
+      setCurrent(true);
+      pulse(modMap["ext_relay"], 0xffd27e, 260);
+      pulse(modMap["ext_lock"], 0xff8f6b, 320);
+      beep(320, 0.12, "triangle", 0.05);
+      toast("🔓 开锁成功 · 电流已流向电磁锁");
+    }, 420);
+  }
+  function doLock() {
+    if (busy || !unlocked) return;
+    unlocked = false;
+    slideLatch(false);
+    setCurrent(false);
+    beep(240, 0.08, "square", 0.04);
+    input = ""; lcdInput.textContent = "—";
+    lockStateUI();
+    toast("🔒 已上锁", 1400);
+  }
+
+  // ---------- keypad UI ----------
+  function padPress(k) {
+    if (k === "ok") {
+      if (changeMode) {
+        if (input.length === 6) { password = input; changeMode = false; toast("密码已更新为：" + password); showErr(""); input = ""; }
+        else showErr("新密码需为 6 位数");
+      } else if (input === password) { showErr(""); doUnlock(false); }
+      else { showErr("演示密码错误"); beep(180, 0.16, "sawtooth", 0.05); input = ""; }
+      lcdInput.textContent = input ? "•".repeat(input.length) : (unlocked ? "Unlocked!" : "—");
+      return;
+    }
+    if (k === "back") input = input.slice(0, -1);
+    else if (k === "clear") { input = ""; showErr(""); }
+    else if (k === "lock") { doLock(); return; }
+    else if (k === "reset") { input = ""; changeMode = false; showErr(""); doLock(); fitHome(850); return; }
+    else if (k === "change") { changeMode = true; input = ""; showErr(""); toast("请输入 6 位新密码后点确认", 2200); }
+    else if (input.length < 6) input += k;
+    lcdInput.textContent = input ? "•".repeat(input.length) : (unlocked ? "Unlocked!" : "—");
+    if (k !== "change") beep(1150, 0.04, "square", 0.02);
+    lockStateUI();
+  }
+  document.getElementById("pads").addEventListener("click", function (e) {
+    var btn = e.target.closest(".pad"); if (!btn) return;
+    var k = btn.dataset.k;
+    btn.classList.add("pressed");
+    setTimeout(function () { btn.classList.remove("pressed"); }, 140);
+    padPress(k);
+  });
+
+  // auto unlock demo (top button)
+  function autoUnlock() {
+    if (busy || unlocked) return;
+    var seq = "123456".split("");
+    var i = 0;
+    (function next() {
+      if (i >= seq.length) {
+        setTimeout(function () { padPress("ok"); }, 260);
+        return;
+      }
+      var k = seq[i++];
+      var btn = document.querySelector('.pad[data-k="' + k + '"]');
+      if (btn) { btn.classList.add("pressed"); setTimeout(function () { btn.classList.remove("pressed"); }, 150); }
+      input += k;
+      lcdInput.textContent = "•".repeat(input.length);
+      if (i % 2 === 1) pressCap(keypadCaps()[(i * 3) % 16]);
+      beep(1150, 0.04, "square", 0.02);
+      setTimeout(next, 180);
+    })();
+  }
+
+  // ---------- UI events ----------
+  document.getElementById("btnDevices").addEventListener("click", function () {
+    var box = document.getElementById("devices");
+    box.classList.toggle("hidden");
+    toast("器件清单：" + (box.classList.contains("hidden") ? "关" : "开"), 1200);
+  });
+  document.getElementById("btnGlobal").addEventListener("click", function () { fitHome(900); toast("全局视角"); });
+  document.getElementById("btnGod").addEventListener("click", function () {
+    var c = modelCenter.clone(); var s = homeBox.getSize(new THREE.Vector3());
+    var dist = Math.max(s.x, s.z) * 1.5;
+    tweenCamera(new THREE.Vector3(c.x, c.y + dist, c.z + 0.01), c, 900);
+    toast("上帝视角");
+  });
+  document.getElementById("btnLabels").addEventListener("click", function () { toggleLabels(); });
+  function toggleLabels(on) {
+    labelsOn = on === undefined ? !labelsOn : on;
+    this && this.classList;
+    var b = document.getElementById("btnLabels");
+    b.textContent = "模块标注：" + (labelsOn ? "开" : "关");
+    b.classList.toggle("on", labelsOn);
+    if (!labelsOn) LABELS.forEach(function (sp) { if (sp.el) sp.el.classList.remove("show"); });
+  }
+  document.getElementById("btnKeypad").addEventListener("click", function () {
+    keypadOn = !keypadOn;
+    document.getElementById("keypad").classList.toggle("hidden", !keypadOn);
+    this.classList.toggle("on", keypadOn);
+    this.textContent = "密码操作：" + (keypadOn ? "开" : "关");
+  });
+  document.getElementById("btnDemo").addEventListener("click", function () { autoUnlock(); });
+  document.getElementById("btnExplode").addEventListener("click", function () { applyFactor(1, 900); setTimeout(function () { fitBox(explodeBox, 1.3, 950); }, 950); });
+  document.getElementById("btnAssemble").addEventListener("click", function () { applyFactor(0, 900); setTimeout(function () { fitHome(950); }, 950); });
+  slider.addEventListener("input", function () { applyFactor(parseInt(slider.value, 10) / 100, 0); });
+  renderer.domElement.addEventListener("click", function () { if (!activeName) return; clearFocus(); });
+
+  // ---------- loop ----------
+  animate();
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05) * 1000;
+    controls.update();
+
+    if (camTween) {
+      camTween.t += dt;
+      var k = Math.min(1, camTween.t / camTween.dur);
+      var e = easeInOut(k);
+      camera.position.lerpVectors(camTween.p0, camTween.p1, e);
+      controls.target.lerpVectors(camTween.t0, camTween.t1, e);
+      if (k >= 1) camTween = null;
+    }
+    if (factorTween) {
+      factorTween.t += dt;
+      var fk = Math.min(1, factorTween.t / factorTween.dur);
+      setFactor(factorTween.from + (factorTween.to - factorTween.from) * easeInOut(fk));
+      if (fk >= 1) factorTween = null;
+    }
+    for (var i = posTweens.length - 1; i >= 0; i--) {
+      var tw = posTweens[i]; tw.t += dt;
+      var kk = Math.min(1, tw.t / tw.dur);
+      tw.vec.lerpVectors(tw.from, tw.to, easeInOut(kk));
+      if (kk >= 1) posTweens.splice(i, 1);
+    }
+    for (var j = colorTweens.length - 1; j >= 0; j--) {
+      var cw = colorTweens[j]; cw.t += dt;
+      var ck = Math.min(1, cw.t / cw.dur);
+      cw.c.copy(cw.f).lerp(cw.to, easeInOut(ck));
+      if (ck >= 1) colorTweens.splice(j, 1);
+    }
+    if (currentOn) updateWireCurrent();
+    if (helper) helper.update();
+    updateLabels();
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener("resize", function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.__viewer = {
+    get modules() { return modules; },
+    applyFactor: applyFactor,
+    autoUnlock: autoUnlock,
+    doLock: doLock,
+    get factor() { return factor; },
+    get unlocked() { return unlocked; },
+    toggleLabels: toggleLabels
+  };
+})();
+</script>
+</body>
+</html>
