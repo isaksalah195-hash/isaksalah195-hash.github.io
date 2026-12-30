@@ -18,6 +18,10 @@
 
 进入 source 目录，执行 npm ci，随后执行 npm run dev，在本机打开 /explore.html。执行 npm run build:explore 可制作离线单文件。重建模型需要 Blender 和缓存的校园数据，详见 source/campus/README.zh-CN.md 与 source/blender/scripts。
 
+## 在线备用站
+
+[在 Wix 打开备用站](https://headless-noxyjdupnsv-haoxuanma735-140c.wix-site-host.com/)。运行 node tests/explore/wix.mjs 可从 dist/pages 生成独立的 dist/wix 分发目录。解码脚本与 WASM 嵌入页面，三维模型从同站点读取。Wix 的系统标识占用底部空间，备用站只提供在线入口。需要断网重开时，请先在 GitHub 主站完整加载一次或使用离线单文件。
+
 ## 第三方数据与标识
 
 地图数据 © OpenStreetMap contributors，遵循 ODbL。ESA WorldCover 2021 v200，CC BY 4.0，项目裁剪了阳泉周边并用作参考分布。地形高程来自 Terrain Tiles。材质来自 Poly Haven，遵循 CC0。校徽、校名和工小书角色仅用于本项目展示，其权利与使用授权需另行核实，不因代码许可自动授权。用户提供的原始航拍视频、照片和个人文件未上传。
