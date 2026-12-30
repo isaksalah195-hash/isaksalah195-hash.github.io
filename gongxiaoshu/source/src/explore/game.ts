@@ -680,10 +680,20 @@ export class Game {
 
   bind(canvas: HTMLCanvasElement, camera: T.Camera) {
     const nav = this.nav
-    let down = false,
-      fromX = 0,
-      fromY = 0,
-      dragged = false
+    const fingers = new Map<number, { x: number; y: number }>()
+    let dragged = false
+    const pinch = () => {
+      const [a, b] = fingers.values()
+      return Math.hypot(a.x - b.x, a.y - b.y)
+    }
+    const zoom = (delta: number) => {
+      if (this.panel === 'studio')
+        this.studioDist = T.MathUtils.clamp(this.studioDist + delta * 0.0018, 1.4, 4.6)
+      else if (this.overhead) {
+        this.overheadDist = T.MathUtils.clamp(this.overheadDist + delta * 0.45, 220, 1500)
+        this.viewDirty = true
+      } else nav.distance = T.MathUtils.clamp(nav.distance + delta * 0.006, 1.7, 15)
+    }
     const pointer = (e: PointerEvent) => {
       const box = canvas.getBoundingClientRect()
       this.pointer.set(
@@ -692,24 +702,29 @@ export class Game {
       )
     }
     const start = (e: PointerEvent) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || fingers.size >= 2) return
       canvas.setPointerCapture(e.pointerId)
-      fromX = e.clientX
-      fromY = e.clientY
-      dragged = false
-      down = true
-      pointer(e)
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      dragged = fingers.size > 1
+      if (!dragged) pointer(e)
     }
     const move = (e: PointerEvent) => {
-      pointer(e)
-      if (!down) return
-      const dx = e.clientX - fromX,
-        dy = e.clientY - fromY
-      if (!dragged && Math.abs(dx) + Math.abs(dy) < 3) return
+      const pos = fingers.get(e.pointerId)
+      if (!pos) {
+        if (!fingers.size && e.pointerType === 'mouse') pointer(e)
+        return
+      }
+      const dx = e.clientX - pos.x, dy = e.clientY - pos.y
+      if (!dragged && Math.abs(dx) + Math.abs(dy) < (e.pointerType === 'touch' ? 7 : 3)) return
       dragged = true
-      fromX = e.clientX
-      fromY = e.clientY
       this.pointer.x = 3
+      const prior = fingers.size === 2 ? pinch() : 0
+      pos.x = e.clientX
+      pos.y = e.clientY
+      if (fingers.size === 2) {
+        zoom((prior - pinch()) * 4)
+        return
+      }
       if (this.panel === 'studio') this.studioAngle += dx * 0.012
       else if (this.overhead && !this.panel) {
         this.overheadYaw -= dx * 0.0045
@@ -721,12 +736,16 @@ export class Game {
       }
     }
     const end = (e: PointerEvent) => {
-      if (down && !dragged && !this.panel) {
+      if (fingers.delete(e.pointerId) && !dragged && !this.panel) {
         pointer(e)
         this.pick(camera)
         if (this.selected) this.setPanel('place', this.selected)
       }
-      down = false
+    }
+    const cancel = (e: PointerEvent) => {
+      if (!fingers.delete(e.pointerId)) return
+      dragged = true
+      this.pointer.x = 3
     }
     const leave = () => {
       this.pointer.x = 3
@@ -734,12 +753,7 @@ export class Game {
     }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      if (this.panel === 'studio')
-        this.studioDist = T.MathUtils.clamp(this.studioDist + e.deltaY * 0.0018, 1.4, 4.6)
-      else if (this.overhead) {
-        this.overheadDist = T.MathUtils.clamp(this.overheadDist + e.deltaY * 0.45, 220, 1500)
-        this.viewDirty = true
-      } else nav.distance = T.MathUtils.clamp(nav.distance + e.deltaY * 0.006, 1.7, 15)
+      zoom(e.deltaY)
     }
     const key = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.target instanceof HTMLInputElement)
@@ -798,7 +812,7 @@ export class Game {
     const reset = () => {
       nav.clear()
       this.syncPose()
-      down = false
+      fingers.clear()
       leave()
     }
     const events: [EventTarget, string, EventListener][] = [
@@ -806,7 +820,8 @@ export class Game {
       [canvas, 'pointermove', move as EventListener],
       [canvas, 'pointerup', end as EventListener],
       [canvas, 'pointerleave', leave],
-      [canvas, 'pointercancel', reset],
+      [canvas, 'pointercancel', cancel as EventListener],
+      [canvas, 'lostpointercapture', cancel as EventListener],
       [canvas, 'wheel', wheel as EventListener],
       [window, 'keydown', key as EventListener],
       [window, 'keyup', up as EventListener],
@@ -824,7 +839,7 @@ export const asset = (url: string) => resources?.[url] ?? url
 
 export async function loadGame() {
   const manager = new T.LoadingManager().setURLModifier(asset)
-  const draco = new DRACOLoader(manager).setDecoderPath('/draco/').setWorkerLimit(2)
+  const draco = new DRACOLoader(manager).setDecoderPath('/draco/').setWorkerLimit(navigator.hardwareConcurrency <= 4 ? 1 : 2)
   const loader = new GLTFLoader(manager).setDRACOLoader(draco)
   try {
     const [campus, solids, player, atlas, surfaces] = await Promise.all([

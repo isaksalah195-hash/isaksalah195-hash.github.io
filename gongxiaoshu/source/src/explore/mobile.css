@@ -1,0 +1,147 @@
+/* Keep all primary controls inside the visible viewport, including notched phones. */
+:root {
+  --top: env(safe-area-inset-top, 0px);
+  --foot: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
+}
+body {height: 100dvh; -webkit-text-size-adjust: 100%}
+main canvas, .touch, .touchKey, .joy {touch-action:none; -webkit-touch-callout:none}
+main .hud > header > nav {pointer-events:auto;touch-action:pan-x}
+main .hud > header > nav button {touch-action:pan-x}
+.hud > header > nav button:last-child {position:sticky;right:0;background:#eff5ff;color:#145bc4}
+.splash progress {width:210px;height:8px;accent-color:#1565d9}
+.splash .liteLink {margin-top:20px;text-decoration:none;color:#2864ac;padding:12px}
+@media(min-width:961px) and (max-width:1490px) {
+  main:not(.compact) .hud>header>nav {
+    position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);
+    width:max-content;scrollbar-width:none
+  }
+}
+.compact {--pad:12px}
+.compact .hud > header {
+  top:calc(var(--top) + 10px);left:calc(var(--left) + 12px);right:calc(var(--right) + 12px);
+  z-index:5;gap:5px
+}
+.compact .brand {gap:7px;border-radius:16px;padding:7px 10px}
+.compact .brand div {display:block}
+.compact .brand > svg {width:30px;height:30px}
+.compact .brand h1 {font-size:13px;letter-spacing:0.02em}
+.compact .brand .sub {display:flex;font-size:10px;gap:4px;margin:0}
+.mobileTop {display:flex;gap:7px}
+.mobileTop button {height:44px;border-radius:15px;gap:5px;padding:0 12px;color:#174677}
+.mobileTop .menuToggle {padding:0;width:44px}
+.compact .dismiss {position:absolute;inset:0;background:#071b3540;z-index:4;transform:none}
+.compact .tools {display:none}
+.compact .tools.expanded {
+  position:absolute;top:calc(100% + 8px);right:0;max-width:100%;width:310px;
+  padding:10px;pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:7px;
+  overflow:auto;overscroll-behavior:contain;background:#f7fbff;border-radius:20px;box-shadow:var(--shade);
+  max-height:calc(100vh - 90px - var(--top) - var(--foot));
+  max-height:calc(100dvh - 90px - var(--top) - var(--foot))
+}
+.compact .tools.expanded button,.compact .tools.expanded a {
+  width:100%;height:44px;font-size:13px;border-radius:12px;padding:0 6px;
+  display:flex;justify-content:center;align-items:center;box-shadow:none;text-decoration:none;
+  border:1px solid #cfddec;touch-action:pan-y
+}
+.compact .tools.expanded button > span {display:inline}
+.compact .tools.expanded small {color:#477164;font-size:11px;text-align:center}
+.compact .touch {display:block}
+.compact .keys, .compact .near kbd, .compact .actions kbd, .compact .avatar, .compact .nearText {display:none}
+.compact .minimap {
+  top:calc(73px + var(--top));bottom:auto;left:calc(12px + var(--left));
+  width:99px;height:99px;border-radius:21px;border-width:3px
+}
+.compact .minimap .loc {padding:4px 6px;bottom:5px;font-size:10.5px;max-width:94%;overflow:hidden}
+.compact .actions {right:calc(15px + var(--right));bottom:calc(104px + var(--foot))}
+.compact .actions .fly {font-size:13px;height:44px;border-radius:22px;gap:6px;padding:0 15px}
+.compact .touchMoves,.compact .joy {position:absolute;bottom:calc(36px + var(--foot))}
+.compact .touchMoves {display:flex;right:calc(15px + var(--right));gap:8px}
+.compact .touchKey {
+  width:57px;height:57px;border-radius:50%;box-shadow:var(--shade);
+  background:#fffffff2;color:#144579;font-size:14px;border:2px solid #fff
+}
+.compact .touchKey:active {background:#b9ddff}
+.compact .joy {
+  width:116px;height:116px;left:calc(17px + var(--left));border-radius:100%;
+  background:#10284440;border:2px solid #ffffffcb;display:grid;place-items:center;
+  box-shadow:inset 0 0 0 11px #ffffff18,0 3px 20px #102c5129
+}
+.compact .joy div {
+  width:39%;height:39%;border-radius:50%;border:2px solid white;background:#ffffffec;
+  box-shadow:0 2px 10px #10274d38;pointer-events:none;
+  transform:translate(var(--dx,0),var(--dy,0))
+}
+.compact .bottom {gap:6px;bottom:calc(164px + var(--foot));max-width:90%}
+.compact .near {margin:0;font-size:13px;min-height:39px;padding:7px 12px;gap:5px;white-space:normal}
+.compact .credit {left:calc(10px + var(--left));right:calc(10px + var(--right));bottom:calc(2px + var(--foot));font-size:9px;line-height:1.28}
+.compact .returnBar {width:94%;gap:5px;justify-content:center;bottom:calc(36px + var(--foot))}
+.compact .returnBar button {font-size:12px;flex:1;max-width:162px;padding:4px 6px;gap:3px;height:48px}
+.compact .returnBar svg {display:none}
+.compact .shade, .lite .shade {
+  grid-template-columns:minmax(0,1fr);padding:calc(10px + var(--top)) calc(12px + var(--right)) calc(10px + var(--foot)) calc(12px + var(--left))
+}
+.compact .dialog, .lite .dialog {
+  width:min(100%,530px);max-height:calc(94vh - var(--top) - var(--foot));
+  max-height:calc(94dvh - var(--top) - var(--foot));overscroll-behavior:contain;padding:18px
+}
+.compact .dialog .tag {padding-right:42px;font-size:12px}
+.compact .dialog h2,.lite h2 {font-size:20px}
+.dialog .dirSearch input {font-size:16px;min-width:0}
+.compact .dirTabs {flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:5px}
+.compact .dirTabs button {flex:none;height:36px}
+.dialog .dirItem {flex-shrink:0}
+.compact .dirGo {height:38px}
+.compact .stampGrid {max-height:48vh;grid-template-columns:1fr}
+.compact .stampToast {top:calc(74px + var(--top));width:min(92%,375px);padding:11px}
+.compact .studioTitle,.compact .views {top:calc(12px + var(--top))}
+.compact .studioBar {bottom:calc(18px + var(--foot));max-width:100%}
+.compact .moves {max-width:95vw;overflow:auto;pointer-events:auto;gap:1px}
+.compact .moves button {flex:1;padding:0 9px;font-size:12px;touch-action:pan-x}
+.compact .tourTop {padding-top:var(--top)}
+.compact .tourBottom {padding-bottom:var(--foot)}
+@media (max-width:395px){
+  .compact .brand .divider,.compact .brand .fps {display:none}
+}
+@media (max-width:500px) and (min-height:551px) and (max-height:760px){
+  .compact .bottom {bottom:auto;top:calc(74px + var(--top));left:auto;right:calc(12px + var(--right));transform:none;max-width:54%;align-items:flex-end}
+}
+@media (max-width:375px){
+  .compact .brand > svg,.compact .brand .divider,.compact .brand .fps {display:none}
+  .compact .brand h1 {font-size:12px}
+  .compact .moves button {padding:0 6px}
+  .compact .dialog {padding:14px}
+  .compact .joy {width:100px;height:100px}
+}
+@media (max-height:550px) {
+  .compact .hud > header {top:calc(6px + var(--top))}
+  .compact .brand .sub {display:none}
+  .compact .minimap {display:none}
+  .compact .joy,.compact .touchMoves {bottom:calc(24px + var(--foot))}
+  .compact .actions {bottom:calc(90px + var(--foot))}
+  .compact .bottom {bottom:calc(26px + var(--foot));max-width:43%;gap:3px}
+  .compact .near {min-height:34px;font-size:12px;padding:3px 9px}
+  .compact .dirList, .lite .dirList {min-height:130px}
+  .compact .dialog.directory,.lite .dialog.directory {display:block}
+  .compact .dialog h2 {margin:3px 0}
+  .compact .stampGrid {grid-template-columns:1fr 1fr}
+  .compact .tourTop,.compact .tourBottom {margin-left:var(--left);margin-right:var(--right)}
+}
+@media (max-width:500px) and (max-height:550px) {
+  .compact .joy {width:90px;height:90px}
+  .compact .bottom {bottom:calc(142px + var(--foot))}
+  .compact .brand > svg {display:none}
+}
+.lite {display:flex;flex-direction:column;background:#d0e4dd}
+.lite > svg {width:100%;min-height:0;flex:1;touch-action:none;cursor:grab}
+.liteTop,.liteFoot {background:#fbfdff;padding:14px 18px}
+.liteTop {display:flex;align-items:center;justify-content:space-between;padding-top:calc(14px + var(--top));padding-left:calc(18px + var(--left))}
+.liteTop a,.liteFoot b {display:flex;align-items:center;gap:6px;font-weight:700;text-decoration:none}
+.liteTop a {background:#1462dc;color:white;padding:10px 13px;border-radius:15px;font-size:13px}
+.lite small {display:block;font-size:11px;color:#516783;margin-top:3px}
+.liteFoot {padding-bottom:calc(12px + var(--foot));padding-left:calc(18px + var(--left));max-height:30%;overflow:auto}
+.liteFoot p {font-size:13px;margin:5px 0}
+.liteTools {position:absolute;top:calc(90px + var(--top));right:calc(12px + var(--right));display:grid;gap:6px}
+.liteTools button {background:#fff;border-radius:13px;height:42px;box-shadow:var(--shade);padding:0 12px}
+@media(max-height:440px){.liteTop,.liteFoot {padding-block:6px}.liteTools{top:65px}.liteFoot p {margin:0}}

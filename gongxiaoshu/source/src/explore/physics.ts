@@ -79,6 +79,17 @@ export class Navigator {
   position = new V()
   vel = new V()
   keys = new Set<string>()
+  // Keep the virtual stick independent of held keyboard and vertical controls.
+  private axisX = 0
+  private axisY = 0
+  private running = false
+  steer(x: number, y: number) {
+    const r = Math.hypot(x, y)
+    const scale = r <= 0.14 ? 0 : 1 / r
+    this.axisX = x * scale
+    this.axisY = y * scale
+    this.running = r > 0.68
+  }
   flying = false
   grounded = true
   yaw = 0
@@ -117,6 +128,7 @@ export class Navigator {
   }
   clear() {
     this.keys.clear()
+    this.steer(0, 0)
     this.lastSpace = -1000
     this.skipRise = this.jump = false
     this.vel.x = this.vel.z = 0
@@ -220,10 +232,10 @@ export class Navigator {
     const dt = tick,
       p = this.position,
       k = (key: string) => Number(this.keys.has(key))
-    const du = k('KeyD') - k('KeyA'),
-      dv = k('KeyW') - k('KeyS')
+    const du = k('KeyD') - k('KeyA') + this.axisX,
+      dv = k('KeyW') - k('KeyS') + this.axisY
     const lift = this.flying ? (this.skipRise ? 0 : k('Space')) - k('KeyQ') : 0
-    const fast = k('ShiftLeft') || k('ShiftRight')
+    const fast = this.running || k('ShiftLeft') || k('ShiftRight')
     const speed = this.flying ? (fast ? 24 : 10) : fast ? 6.65 * this.sprintBoost : 2.65
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)

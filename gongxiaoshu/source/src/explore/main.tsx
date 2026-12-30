@@ -34,9 +34,16 @@ import {
   Compass,
   Bus,
   CheckCircle2,
+  Volume2,
+  VolumeX,
+  Music4,
+  Menu,
+  Map as MapIcon,
 } from 'lucide-react'
 import * as T from 'three'
-import { Game, loadGame, clips, day, type Panel, type Screen } from './game'
+import Lite from './Lite'
+import { liteURL, pack, prepareWeb } from './delivery'
+import { Game, asset, loadGame, clips, day, type Panel, type Screen } from './game'
 import { type Clip, type Place } from './physics'
 import World from './World'
 import { Tour } from './Tour'
@@ -48,7 +55,9 @@ import {
   playStampChime,
   type CampusStamp,
 } from './gameplay'
+import { music, hasMusic, type MusicState } from './audio'
 import './style.css'
+import './mobile.css'
 
 function Mark() {
   return (
@@ -282,31 +291,42 @@ function closeButton(close: () => void) {
 
 function Touch({ game, view }: { game: Game; view: Screen }) {
   const pad = useRef<HTMLDivElement>(null)
+  const active = useRef<number | null>(null)
+  function release() {
+    active.current = null
+    game.nav.steer(0, 0)
+    pad.current?.removeAttribute('style')
+  }
+  useEffect(() => {
+    window.addEventListener('blur', release)
+    document.addEventListener('visibilitychange', release)
+    return () => {
+      release()
+      window.removeEventListener('blur', release)
+      document.removeEventListener('visibilitychange', release)
+    }
+  }, [game])
   function move(e: React.PointerEvent<HTMLDivElement>) {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-    const rect = pad.current!.getBoundingClientRect(),
-      x = e.clientX - rect.x - rect.width / 2,
-      y = e.clientY - rect.y - rect.height / 2
-    for (const [k, t] of Object.entries({
-      KeyW: -y,
-      KeyD: x,
-      KeyS: y,
-      KeyA: -x,
-      ShiftLeft: Math.hypot(x, y) - 27,
-    }))
-      if (t > 10) game.nav.press(k)
-      else game.nav.release(k)
-    const a = Math.min(1, 32 / Math.max(1, Math.hypot(x, y)))
-    pad.current!.style.setProperty('--dx', x * a + 'px')
-    pad.current!.style.setProperty('--dy', y * a + 'px')
+    if (e.pointerId !== active.current) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = (e.clientX - rect.left) * 2 / rect.width - 1
+    const y = (e.clientY - rect.top) * 2 / rect.height - 1
+    game.nav.steer(x,-y)
+    const a = rect.width * 0.29 / Math.max(1, Math.hypot(x, y))
+    e.currentTarget.style.setProperty('--dx', x * a + 'px')
+    e.currentTarget.style.setProperty('--dy', y * a + 'px')
   }
   const hold = (code: string, label: string) => (
     <button
+      key={code}
       className="touchKey"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
+        if (game.ridingShuttle) game.onToggleShuttle()
         game.nav.press(code)
       }}
+      onPointerUp={() => game.nav.release(code)}
+      onPointerCancel={() => game.nav.release(code)}
       onLostPointerCapture={() => game.nav.release(code)}
     >
       {label}
@@ -317,15 +337,18 @@ function Touch({ game, view }: { game: Game; view: Screen }) {
       <div
         className="joy"
         ref={pad}
+        aria-label="移动摇杆"
         onPointerDown={(e) => {
+          if (active.current !== null) return
+          if (game.ridingShuttle) game.onToggleShuttle()
+          active.current = e.pointerId
           e.currentTarget.setPointerCapture(e.pointerId)
           move(e)
         }}
         onPointerMove={move}
-        onLostPointerCapture={() => {
-          game.nav.clear()
-          pad.current?.removeAttribute('style')
-        }}
+        onPointerUp={(e) => { if (e.pointerId === active.current) release() }}
+        onPointerCancel={(e) => { if (e.pointerId === active.current) release() }}
+        onLostPointerCapture={(e) => { if (e.pointerId === active.current) release() }}
       >
         <div />
       </div>
@@ -357,12 +380,22 @@ function Access({ item, onGo }: { item: Place; onGo: (id: string) => void }) {
   )
 }
 
-function App({ game }: { game: Game }) {
+function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
+  const [menu, setMenu] = useState(false)
+  const [offline, setOffline] = useState(location.protocol === 'file:')
+  const [lost, setLost] = useState(false)
+  const [compact, setCompact] = useState(() => matchMedia('(max-width: 960px), (any-pointer: coarse)').matches)
+  useEffect(() => {
+    const query = matchMedia('(max-width: 960px), (any-pointer: coarse)')
+    const change = () => { setCompact(query.matches); setMenu(false) }
+    query.addEventListener?.('change', change)
+    return () => query.removeEventListener?.('change', change)
+  }, [])
   const [screen, setScreen] = useState(hud0)
   const [panel, setPanel] = useState<Panel>('')
   const [selected, setSelected] = useState('G01')
   const [light, setLight] = useState(0)
-  const [mode, setMode] = useState<Quality>('auto')
+  const [mode, setMode] = useState<Quality>(() => matchMedia('(pointer: coarse)').matches ? 'fast' : 'auto')
   const [level, setLevel] = useState(1)
   const [size, setSize] = useState([innerWidth, innerHeight])
   const counter = useRef<HTMLSpanElement>(null)
@@ -392,6 +425,8 @@ function App({ game }: { game: Game }) {
   const [stampGuide, setStampGuide] = useState(true)
   const [stampToast, setStampToast] = useState<CampusStamp | null>(null)
   const toastTimer = useRef<number>(0)
+  const [musicState, setMusicState] = useState<MusicState>(() => music.getState())
+  const [volumeOpen, setVolumeOpen] = useState(false)
 
   const onCollectStamp = useCallback((stamp: CampusStamp) => {
     setCollectedStamps((prev) => {
@@ -408,8 +443,24 @@ function App({ game }: { game: Game }) {
   }, [])
 
   const loaded = useCallback(() => setReady(true), [])
+  useEffect(() => {
+    if (ready && save) void save().then(setOffline)
+  }, [ready,save])
+  useEffect(() => {
+    const reset = () => { game.nav.clear(); setLost(true) }
+    const restore = () => { game.viewDirty = true; setLost(false) }
+    const canvas = document.querySelector('main canvas')
+    if (!ready || !canvas) return
+    canvas.addEventListener('webglcontextlost', reset)
+    canvas.addEventListener('webglcontextrestored', restore)
+    return () => {
+      canvas.removeEventListener('webglcontextlost', reset)
+      canvas.removeEventListener('webglcontextrestored', restore)
+    }
+  }, [game,ready])
   const open = useCallback(
     (kind: Panel, id?: string) => {
+      setMenu(false)
       if (id) setSelected(id)
       game.nav.clear()
       game.highlight('')
@@ -443,6 +494,34 @@ function App({ game }: { game: Game }) {
     document.addEventListener('fullscreenchange', fullscreen)
     return () => document.removeEventListener('fullscreenchange', fullscreen)
   }, [game, open])
+
+  // Background music: subscribe to the manager and keep it in sync with the UI.
+  useEffect(() => {
+    const unsubscribe = music.subscribe(setMusicState)
+    const detach = music.attachVisibilityHandling()
+    if (hasMusic) music.start()
+    return () => {
+      unsubscribe()
+      detach()
+    }
+  }, [])
+
+  // V toggles the background music.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
+      if (e.target instanceof HTMLInputElement) return
+      if (!hasMusic || e.code !== 'KeyV' || e.repeat) return
+      music.toggle()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Duck the music while a modal panel is open so speech and text stay readable.
+  useEffect(() => {
+    music.setDucked(!!panel)
+  }, [panel])
 
   const close = () => open('')
   const cycleQuality = () => {
@@ -542,7 +621,9 @@ function App({ game }: { game: Game }) {
   )
   return (
     <main
-      className={studio ? 'studio' : 'explore'}
+      className={(studio ? 'studio' : 'explore') + (compact ? ' compact' : '')}
+      data-cache={offline ? 'ready' : 'online'}
+      data-camera={screen.angle.toFixed(3) + ',' + game.nav.distance.toFixed(2)}
       data-mode={studio ? 'studio' : top ? 'overview' : screen.anim}
       data-location={loc.id}
       data-quality={mode}
@@ -550,7 +631,8 @@ function App({ game }: { game: Game }) {
     >
       {viewport}
 
-      {!ready && <Splash />}
+      {!ready && <Splash label="正在绘制校园与工小书" />}
+      {lost && <Splash error="图形连接暂时中断，正在等待浏览器恢复。" />}
       {ready && panel === 'tour' && (
         <Tour
           game={game}
@@ -564,6 +646,7 @@ function App({ game }: { game: Game }) {
       {ready && !studio && panel !== 'tour' && (
         <>
           <div className="hud">
+            {compact && menu && <button className="dismiss" aria-label="收起菜单" onClick={()=>setMenu(false)} />}
             <header>
               <div className="brand paper">
                 <Mark />
@@ -579,7 +662,11 @@ function App({ game }: { game: Game }) {
                   </div>
                 </div>
               </div>
-              <nav className="paper" aria-label="地标传送">
+              {compact && <div className="mobileTop">
+                <button className="paper" aria-label="打开全校地点名录" onClick={()=>open('directory')}><Search size={19}/>名录</button>
+                <button className="paper menuToggle" aria-expanded={menu} aria-label="更多功能" onClick={()=>setMenu(!menu)}>{menu?<X size={21}/>:<Menu size={21}/>}</button>
+              </div>}
+              {!compact && <nav className="paper" aria-label="地标传送">
                 {topStops}
                 <button
                   aria-label="打开全校地点名录"
@@ -590,8 +677,12 @@ function App({ game }: { game: Game }) {
                   <Search size={16} strokeWidth={2.3} />
                   全校名录
                 </button>
-              </nav>
-              <div className="tools">
+              </nav>}
+              <div className={'tools' + (menu ? ' expanded' : '')}>
+                {compact && <>
+                  <button className="paper" onClick={()=>open('map')}><MapIcon size={18}/>校园地图</button>
+                  <button className="paper" onClick={()=>open('studio')}><PersonStanding size={18}/>工小书</button>
+                </>}
                 <button
                   className={'paper stampBtn ' + (collectedStamps.size === CAMPUS_STAMPS.length ? 'complete' : '')}
                   aria-label="校园集章册"
@@ -625,13 +716,54 @@ function App({ game }: { game: Game }) {
                   <Sky size={20} />
                   <span>{sun.label}</span>
                 </button>
+                {hasMusic && <div className="musicControl">
+                  <button
+                    className={'paper square musicBtn ' + (musicState.enabled ? 'on' : '')}
+                    aria-label={musicState.enabled ? '关闭背景音乐' : '开启背景音乐'}
+                    aria-pressed={musicState.enabled}
+                    title={musicState.enabled ? '背景音乐已开启，点击静音 (V)' : '背景音乐已关闭，点击开启 (V)'}
+                    onClick={() => music.toggle()}
+                  >
+                    {musicState.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
+                  </button>
+                  {volumeOpen && (
+                    <div className="paper volumePop">
+                      <div className="volumeRow">
+                        <Music4 size={15} />
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={Math.round(musicState.volume * 100)}
+                          aria-label="背景音乐音量"
+                          onChange={(e) => music.setVolume(Number(e.target.value) / 100)}
+                        />
+                        <span>{Math.round(musicState.volume * 100)}</span>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    className="paper square volumeToggle"
+                    aria-label="音量调节"
+                    title="背景音乐音量"
+                    aria-expanded={volumeOpen}
+                    onClick={() => setVolumeOpen((v) => !v)}
+                  >
+                    <span className="volBars">
+                      <i className={musicState.volume > 0.02 ? 'on' : ''} />
+                      <i className={musicState.volume > 0.34 ? 'on' : ''} />
+                      <i className={musicState.volume > 0.67 ? 'on' : ''} />
+                    </span>
+                  </button>
+                </div>}
                 <button
                   className="paper square"
                   aria-label="操作说明"
                   title="操作说明 (H)"
                   onClick={() => open('guide')}
                 >
-                  <Keyboard size={21} />
+                  <Keyboard size={21} />{compact && '操作说明'}
                 </button>
                 {document.fullscreenEnabled && (
                   <button
@@ -641,9 +773,13 @@ function App({ game }: { game: Game }) {
                       full ? document.exitFullscreen() : document.documentElement.requestFullscreen()
                     }
                   >
-                    {full ? <Minimize size={18} /> : <Maximize size={18} />}
+                    {full ? <Minimize size={18} /> : <Maximize size={18} />}{compact && (full ? '退出全屏' : '全屏')}
                   </button>
                 )}
+                {compact && <>
+                  <a className="paper liteLink" href={liteURL()}>二维轻量版 <ArrowUpRight size={16}/></a>
+                  <small>{offline ? '本机可离线进入' : pack ? '在线模式' : '本地模式'}</small>
+                </>}
               </div>
             </header>
             {!top && (
@@ -707,6 +843,7 @@ function App({ game }: { game: Game }) {
                   <button
                     className={'fly ' + (screen.fly ? 'air' : '')}
                     onClick={() => {
+                      if (game.ridingShuttle) game.onToggleShuttle()
                       game.nav.toggle()
                       game.updateHUD()
                     }}
@@ -829,7 +966,7 @@ function App({ game }: { game: Game }) {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="搜索楼名、编号、崇德/尚能公寓、食堂、操场、小二楼…"
-                        autoFocus
+                        autoFocus={!compact}
                       />
                     </div>
                     <div className="dirTabs">
@@ -891,6 +1028,7 @@ function App({ game }: { game: Game }) {
                       跟随十二个航拍镜头游览。图中建筑层高及示意体块 [待核实]，外围建筑含 ESA WorldCover
                       2021 v200 地表分类推算的简模（CC BY 4.0）。
                     </p>
+                    {compact && <p>左下摇杆控制方向，推到外圈加速。单指拖动画面转向，双指捏合缩放。点自由飞行后按住上升或下降，点右上角名录传送。</p>}
                     {[
                       'W A S D｜按相机方向移动',
                       '鼠标拖动 / 滚轮｜旋转 / 调整远近（鸟瞰下同样可旋转缩放）',
@@ -909,17 +1047,8 @@ function App({ game }: { game: Game }) {
                         <span>{row.split('｜')[1]}</span>
                       </div>
                     ))}
-                    {location.protocol === 'file:' ? (
-                      <button className="guideLink" onClick={() => open('directory')}>
-                        浏览全校 77 处名录
-                        <ArrowUpRight size={15} />
-                      </button>
-                    ) : (
-                      <a href="/campus.html" className="guideLink" target="_blank">
-                        打开校园二维核对图
-                        <ArrowUpRight size={15} />
-                      </a>
-                    )}
+                    <a className="guideLink" href={liteURL()}>打开二维轻量版 <ArrowUpRight size={15} /></a>
+                    <p>{offline ? '本机已就绪，可离线重开。清理浏览器数据后需重新联网。' : '首次进入需加载校园资源。'}</p>
                   </>
                 )}
                 {panel === 'map' && (
@@ -1054,7 +1183,7 @@ function App({ game }: { game: Game }) {
           <div className="studioBar">
             <div className="orbit">
               <Orbit size={16} />
-              拖动旋转 · 滚轮缩放
+              拖动旋转 · {compact ? '双指缩放' : '滚轮缩放'}
             </div>
             <div className="paper moves">
               {clips.map((name, i) => (
@@ -1077,7 +1206,7 @@ function App({ game }: { game: Game }) {
   )
 }
 
-function Splash({ error = '' }: { error?: string }) {
+function Splash({ error = '', label = '正在准备工小书与全校三维实景', percent }: { error?: string; label?: string; percent?: number }) {
   return (
     <div className="splash">
       <Mark />
@@ -1088,12 +1217,13 @@ function Splash({ error = '' }: { error?: string }) {
           <button className="primary" onClick={() => location.reload()}>
             重新加载
           </button>
-          {location.protocol !== 'file:' && <a href="/campus.html">二维核对图</a>}
+          <a className="liteLink" href={liteURL()}>打开二维轻量版</a>
         </>
       ) : (
         <>
-          <p>正在准备工小书与全校三维实景</p>
-          <div className="progress" />
+          <p role="status">{label}{percent === undefined ? '' : ' · ' + percent + '%'}</p>
+          {percent === undefined ? <div className="progress" /> : <progress max="100" value={percent}/>}
+          <a className="liteLink" href={liteURL()}>网络较慢？打开二维轻量版</a>
         </>
       )}
     </div>
@@ -1115,13 +1245,22 @@ class Boundary extends Component<{ children: ReactNode }, { message: string }> {
 }
 
 const root = createRoot(document.getElementById('root')!)
+async function start() {
+  const mini = new URL(location.href).searchParams.get('lite') === '1'
+  let reason = ''
+  if (!mini) {
+    const ctx = document.createElement('canvas').getContext('webgl2')
+    if (!ctx) reason = '浏览器未开启 WebGL 2 · 二维轻量版'
+    else ctx.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  if (mini || reason) {
+    const data = await fetch(asset('/explore/data/route.json')).then(r=>r.json())
+    root.render(<Lite data={data} reason={reason}/>)
+    return
+  }
+  const save = await prepareWeb((label,percent)=>root.render(<Splash label={label} percent={percent}/>))
+  const game = await loadGame()
+  root.render(<Boundary><App game={game} save={save}/></Boundary>)
+}
 root.render(<Splash />)
-loadGame()
-  .then((game) =>
-    root.render(
-      <Boundary>
-        <App game={game} />
-      </Boundary>,
-    ),
-  )
-  .catch((e) => root.render(<Splash error={'场景加载失败。' + String(e)} />))
+start().catch(e=>root.render(<Splash error={'场景加载失败。' + String(e?.message || e)} />))
