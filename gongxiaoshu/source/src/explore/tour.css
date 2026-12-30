@@ -1,0 +1,265 @@
+.tour {
+  --gutter: clamp(22px, 4.5vw, 84px);
+  position: absolute;
+  inset: 0;
+  color: white;
+  background: linear-gradient(
+    180deg,
+    #07152659,
+    transparent 23%,
+    transparent 53%,
+    #061629a8 85%,
+    #061629f2
+  );
+  pointer-events: none;
+}
+.tour button,
+.tourClean {
+  pointer-events: auto;
+  color: white;
+  font-weight: 600;
+}
+.tourTop,
+.tourRow,
+.tourControls,
+.tourTools,
+.tourRail,
+.tourEyebrow {
+  display: flex;
+  align-items: center;
+}
+.tourRow,
+.tourTop {
+  justify-content: space-between;
+  gap: 14px;
+}
+.tourTop {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  top: clamp(18px, 4vh, 48px);
+}
+.tourTop button,
+.tourControls button,
+.tourClean span,
+.photoStatus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0a213eb8;
+  border: 1px solid #ffffff47;
+  border-radius: 99px;
+  color: #fff;
+  padding: 0 16px;
+  height: 42px;
+  font-size: 13px;
+}
+.tourTop button:hover,
+.tourControls button:hover {
+  background: #1555a7;
+}
+.tourControls,
+.tourTools {
+  gap: 8px;
+}
+.tourBottom {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: 3.1vh;
+}
+.tourCaption {
+  text-shadow: 0 1px 15px #0007;
+}
+.tourEyebrow {
+  gap: 12px;
+  font-size: 13px;
+  letter-spacing: 0.13em;
+  color: #f4f7ff;
+  font-weight: 600;
+}
+.tourEyebrow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: #72e4c5;
+  box-shadow: 0 0 14px #1effbcaa;
+}
+.tourEyebrow b {
+  height: 13px;
+  width: 1px;
+  background: #c1d8ef99;
+}
+.tourEyebrow strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.11em;
+  color: #c3e3ff;
+}
+.tourSlide {
+  animation: tourIn 0.55s ease-out;
+}
+@keyframes tourIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tourSlide h2 {
+  font-size: clamp(29px, 3.2vw, 56px);
+  line-height: 1.3;
+  margin: 12px 0 8px;
+  letter-spacing: 0.03em;
+}
+.tourSlide p {
+  color: #ebf2ff;
+  font-size: clamp(13px, 1.12vw, 17px);
+  letter-spacing: 0.035em;
+  margin: 0;
+}
+.tourControls button {
+  padding: 0;
+  width: 44px;
+  height: 44px;
+}
+.tourControls .tourPlay {
+  width: 55px;
+  height: 55px;
+  background: #fff;
+  color: #133865;
+}
+.tourControls .tourPlay:hover {
+  background: #daeeff;
+}
+.tourRail {
+  gap: 6px;
+  margin: 16px 0 0;
+}
+.tourRail button {
+  flex: 1;
+  position: relative;
+  height: 26px;
+  padding: 0;
+  background: none;
+}
+.tourRail button:before,
+.tourRail button span {
+  content: '';
+  position: absolute;
+  top: 11px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #e0eaff4a;
+  border-radius: 3px;
+}
+.tourRail button span {
+  background: #fff;
+  transform-origin: left;
+}
+.tourRail button[aria-current] span {
+  background: #83dcff;
+}
+.tourRail button[aria-current]:before,
+.tourRail button:hover:before {
+  background: #d3eaff7a;
+}
+.tourSource {
+  font-size: 10px;
+  letter-spacing: 0.035em;
+  color: #b1c9e0;
+}
+.photoStatus,
+.tourClean span {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.tourClean,
+.tourClean:hover,
+.tourClean:active {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  transform: none;
+}
+.tourClean span {
+  animation: tourFade 2s forwards;
+}
+@keyframes tourFade {
+  0%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 720px) {
+  .tour {
+    --gutter: 16px;
+  }
+  .tourTop button {
+    height: 37px;
+    padding: 0 11px;
+  }
+  .tourTools span {
+    display: none;
+  }
+  .tourTools {
+    gap: 5px;
+  }
+  .tourEyebrow {
+    gap: 7px;
+    font-size: 11px;
+  }
+  .tourRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .tourControls {
+    align-self: center;
+  }
+  .tourControls button {
+    width: 34px;
+    height: 34px;
+  }
+  .tourControls .tourPlay {
+    width: 42px;
+    height: 42px;
+  }
+  .tourRail {
+    margin: 2px 0;
+  }
+  .tourSlide p {
+    min-height: 40px;
+  }
+}
+@media (max-height: 500px) {
+  .tourSlide p,
+  .tourSource {
+    display: none;
+  }
+  .tourRow {
+    flex-direction: row;
+  }
+  .tourSlide h2 {
+    font-size: 23px;
+  }
+  .tourRail {
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tourSlide {
+    animation: none;
+  }
+}

@@ -1,0 +1,205 @@
+<!doctype html><meta charset="utf-8" /><title>工小书 · 园区与楼宇复核</title>
+<pre id="log"></pre>
+<script type="module">
+  import { loadGame } from '../../src/explore/game.ts'
+  import { PerspectiveCamera } from 'three'
+  const out = document.getElementById('log')
+  function check(ok, msg) {
+    if (!ok) throw Error(msg)
+    out.textContent += '✓ ' + msg + '\n'
+  }
+  try {
+    const game = await loadGame()
+    const { nav: n, data } = game
+    const gap = data.places
+      .filter((p) => p.unlocated)
+      .map((p) => p.id)
+      .sort()
+    check(
+      gap.join(',') === 'CD15,CD16,F02,F06,L04,R04A,SN05,SN06,SN07,SN08',
+      '10 unlocated entries preserved',
+    )
+    check(game.place('Q01').name === '致学楼' && game.place('Q02').name === '思贤楼', 'Q01 / Q02')
+    check(
+      game.place('H08').parentAssetId === 'F05' &&
+        game.place('H16').parentAssetId === 'B04' &&
+        game.place('H16').floor === '一层',
+      'indoor facilities',
+    )
+    check(
+      !game.named.has('H08') && !game.named.has('H16') && gap.every((k) => !game.named.has(k)),
+      'no duplicated or invented buildings',
+    )
+    check(game.go('H16') && game.nearest === 'H16', 'H16 arrival at B04')
+    check(game.go('H08') && game.place('H08').parentAssetId === 'F05', 'H08 uses canteen')
+    check(game.go('B04') && game.nearest === 'B04', 'regular gym arrival distinct from pool')
+    check(data.backdrop.footprints.length > 0 && data.backdrop.roads.length > 0, 'local city features')
+    const dorms = data.places.filter((p) => /^(CD|SN)/.test(p.id) && !p.unlocated)
+    check(
+      dorms.length === 17 &&
+        dorms.every(
+          (p) => p.outlineKind === 'illustrative_poi' && p.measuredHeight === null && game.go(p.id),
+        ),
+      '17 illustrative dorms reachable',
+    )
+    check(
+      dorms
+        .filter((p) => p.id.startsWith('CD'))
+        .every(
+          (p) =>
+            !game.named
+              .get(p.id)
+              .some((m) => ['E57B28_stucco', '215EAB_stucco', 'A64438_redwall'].includes(m.material.name)),
+        ),
+      'CD no old orange/blue or red gable',
+    )
+    const cam = new PerspectiveCamera()
+    game.setOverhead('full')
+    game.step(cam, 0.016)
+    check(
+      game.details.some((d) => d.distant) &&
+        game.details.every((d) => d.near[0].visible !== d.far[0].visible),
+      'aerial LOD has no overlapping draws',
+    )
+    game.go('SN01')
+    game.step(cam, 0.016)
+    check(
+      game.named.get('SN01').some((m) => m.visible && m.material.name === 'AE3B38_redwall'),
+      'SN fine red lines restored on approach',
+    )
+    const floor = (x, y) => n.floor(x, -y)
+    const profile = [
+      [-102, 638],
+      [-135, 652],
+      [-135, 664],
+      [-135, 676],
+      [-128, 686],
+      [-178, 682],
+      [-18, 704],
+    ]
+    const h = profile.map((p) => +floor(...p).toFixed(2))
+    check(
+      h[4] - h[0] > 9 && h[3] > h[2] && h[5] > h[0] && h[6] > h[0],
+      'L02 elevations (m) ' + JSON.stringify(h),
+    )
+    let worst = 0
+    function walk(path, name) {
+      let [x, y] = path[0]
+      if (!n.teleport({ id: 'test', spawn: [x, y], yaw: 0 })) throw Error('bad start ' + name)
+      n.press('KeyW')
+      n.press('ShiftLeft')
+      for (let k = 1; k < path.length; k++) {
+        const [u, v] = path[k]
+        let i = 0
+        for (; i < 800; i++) {
+          const dx = u - n.position.x,
+            dy = v + n.position.z
+          if (Math.hypot(dx, dy) < 0.34) break
+          n.yaw = Math.atan2(dx, dy)
+          const old = n.position.y
+          n.step()
+          worst = Math.max(worst, Math.abs(old - n.position.y))
+          if (!n.grounded || Math.abs(n.position.y - floor(n.position.x, -n.position.z)) > 0.15)
+            throw Error('lost slope ' + name + ' ' + n.position.toArray())
+        }
+        if (i === 800) throw Error('blocked ' + name + ' towards ' + [u, v] + ' at ' + n.position.toArray())
+      }
+      n.clear()
+      check(true, name)
+    }
+    const steps = [
+      [-102, 623],
+      [-102, 629],
+      [-117, 631],
+      [-132, 640],
+      [-135, 652],
+      [-135, 676],
+      [-134, 682],
+      [-135, 688],
+      [-128, 692],
+    ]
+    walk(steps, 'entrance to arch and upper plaza')
+    walk(steps.slice().reverse(), 'descent via steps')
+    walk(data.parkPaths[2], 'winding path via pavilion')
+    walk(data.parkPaths[2].slice().reverse(), 'return via pavilion')
+    walk(data.parkPaths[5].slice(0, -2).concat(data.parkPaths[6].slice(1)), 'east ascent to tower')
+    walk(data.parkPaths[6].slice().reverse(), 'tower to east path')
+    walk(
+      [
+        [3.5, 519],
+        [3.5, 523.4],
+        [3.5, 534],
+      ],
+      'H16 paved approach to door',
+    )
+    const wings = game.place('CD10').parts
+    check(
+      wings.length === 2 &&
+        wings[0].id === 'CD10A' &&
+        wings[1].id === 'CD10B' &&
+        wings[0].outline[1][0] < wings[1].outline[0][0],
+      'CD10 left A and right B without duplicate records',
+    )
+    for (const wing of wings) {
+      check(
+        game.go(wing.id) && game.nearest === 'CD10' && n.position.x === wing.arrival[0],
+        'landing ' + wing.id,
+      )
+      game.step(cam, 0.003)
+      check(
+        n.position.distanceTo(game.player.position) < 0.001,
+        'no interpolation across teleport ' + wing.id,
+      )
+    }
+    check(
+      game.place('F01').floor.includes('四层') && game.go('F01-SIDE') && game.go('F01-LIFT'),
+      'F01 main hall and annex entrances',
+    )
+    const lift = [
+      [91.4, 798.4],
+      [91.4, 802],
+      [91.4, 826.75],
+      [91.4, 828.1],
+    ]
+    walk(lift, 'F01 continuous steps up')
+    check(floor(91.4, 828) - floor(91.4, 801) > 12, 'F01 upper landing')
+    walk(lift.slice().reverse(), 'F01 continuous steps down')
+    const az = -0.089,
+      c = Math.cos(az),
+      s = Math.sin(az)
+    const sp = (x, y) => [152.5 + x * c - y * s, 613 + x * s + y * c]
+    check(
+      game.go('S07') &&
+        game.named.get('S01').some((m) => m.material.name === '305950_fence' && m.material.alphaTest > 0),
+      'basketball court landing and cutout wire',
+    )
+    for (const x of [-35.8, -0.2]) {
+      walk([sp(x, -114.1), sp(x, -109), sp(x, -97), sp(x, -90.8)], 'court through both openings ' + x)
+      if (!n.teleport({ id: 'test', spawn: sp(x + 5, -108), yaw: Math.PI - az }))
+        throw Error('no court test spawn')
+      n.press('KeyW')
+      n.press('ShiftLeft')
+      for (let k = 0; k < 72; k++) n.step()
+      n.clear()
+      const localY = -(n.position.x - 152.5) * s + (-n.position.z - 613) * c
+      check(localY > -111.45 && localY < -110.1, 'fence blocks sprint ' + x)
+    }
+    const inside = (x, y) =>
+      data.boundary.reduce((hit, [a, b], i) => {
+        const [c, d] = data.boundary[(i + 1) % data.boundary.length]
+        return b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a ? !hit : hit
+      }, false)
+    const context = data.backdrop.context
+    check(
+      context.kind === 'illustrative_context' &&
+        context.lots.length > 500 &&
+        context.lots.every(([x, y]) => !inside(x, y)),
+      'context has independent source, outside campus',
+    )
+    check(worst < 0.14, 'max vertical travel per tick ' + worst.toFixed(4) + ' m')
+    document.body.dataset.done = 'passed'
+  } catch (e) {
+    out.textContent += 'FAIL ' + e.message
+    document.body.dataset.done = 'failed'
+  }
+</script>

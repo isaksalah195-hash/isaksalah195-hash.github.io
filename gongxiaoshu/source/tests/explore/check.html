@@ -1,0 +1,156 @@
+<!doctype html><meta charset="utf-8" /><title>工小书 · 全校场景回归测试</title>
+<pre id="log">正在加载全校正式场景与碰撞体…</pre>
+<script type="module">
+  import { loadGame, clips } from '../../src/explore/game.ts'
+  import { Vector3 } from 'three'
+  const log = document.getElementById('log')
+  const report = (name, d) => {
+    log.textContent += '\n' + name + ' ' + JSON.stringify(d)
+  }
+  try {
+    const g = await loadGame(),
+      n = g.nav
+    const check = (test, name, extra = '') => {
+      if (!test) throw Error(name + ' ' + JSON.stringify(extra))
+      report('✓ ' + name, extra)
+    }
+    const step = (k) => {
+      for (let i = 0; i < k; i++) n.step()
+    }
+    const pos = () => n.position.toArray().map((x) => +x.toFixed(3))
+    const go = (x, z, yaw = 0) => n.teleport({ id: 'probe', spawn: [x, z], yaw })
+
+    check(g.data.places.length === 77 && g.data.route.length === 11, 'full 77 archive places and 11 campus stops', [
+      g.data.places.length,
+      g.data.route.length,
+    ])
+    check(
+      clips.every((c) => g.actions[c]?.getClip().duration > 0),
+      'six nonempty clips',
+    )
+    for (const p of g.data.route) check(g.go(p.id), 'safe route teleport ' + p.id, pos())
+    for (const id of ['B02', 'Q01', 'Q02', 'S03', 'CD01', 'CD10', 'SN01', 'F03', 'F05', 'H08', 'S06'])
+      check(g.go(id), 'smart building/dorm/canteen teleport ' + id, pos())
+
+    check(!go(-96, 363), 'reject occupied library interior', pos())
+    g.go('G01')
+    g.updateHUD()
+    check(g.nearest === 'G01', 'unlocated items never pollute G01 proximity', g.nearest)
+    n.press('KeyW')
+    step(36)
+    check(n.anim === 'Walk', 'forward walk', pos())
+    n.press('ShiftLeft')
+    step(1700)
+    check(n.anim === 'Run' && n.position.z < -151 && n.position.y > 6, 'gate opening, uphill run', pos())
+    const y0 = n.position.y
+    n.clear()
+    n.press('Space', 0)
+    step(17)
+    check(n.anim === 'Jump' && n.position.y > y0 + 0.55, 'jump', pos())
+    n.release('Space')
+    step(55)
+    check(n.grounded && Math.abs(n.position.y - y0) < 0.16, 'ground snap', pos())
+    n.press('Space', 2010)
+    n.release('Space')
+    step(6)
+    n.press('Space', 2190)
+    step(10)
+    check(n.flying, 'double-space flight')
+    n.release('Space')
+    n.press('Space', 2570)
+    step(90)
+    n.release('Space')
+    step(24)
+    check(n.position.y > y0 + 10, 'fly up', pos())
+    const peak = n.position.y
+    n.press('KeyQ')
+    step(38)
+    n.release('KeyQ')
+    check(n.position.y < peak - 3, 'fly down', pos())
+    n.press('KeyF')
+    step(132)
+    check(n.grounded && !n.flying, 'exit flight', pos())
+    check(go(-3.4, -4), 'stand at sign')
+    n.press('KeyW')
+    step(150)
+    check(n.position.z > 1.4 && n.position.z < 2, 'stone sign collision', pos())
+    n.yaw = Math.PI
+    n.pitch = 0.04
+    const cam = new Vector3()
+    n.camera(cam, 0.016)
+    check(n.arm < 1.5 && cam.z > 0.25 + 0.18 && cam.y > 0.63 + 0.18, 'spring arm shortens before sign', [
+      pos(),
+      cam.toArray(),
+      n.arm,
+    ])
+    n.yaw = 0
+    for (let k = 0; k < 90; k++) n.camera(cam, 1 / 60)
+    check(n.arm > 5, 'spring arm recovers', n.arm)
+    g.go('L03')
+    n.press('KeyW')
+    n.press('ShiftLeft')
+    step(390)
+    check(
+      n.position.y > 14.98 && n.position.z > -343 && n.position.z < -338,
+      'stair climb and library wall',
+      pos(),
+    )
+    g.go('L03')
+    n.press('KeyF')
+    n.press('Space')
+    step(35)
+    n.release('Space')
+    step(45)
+    n.press('ShiftLeft')
+    n.press('KeyW')
+    step(235)
+    check(n.position.z < -335 && n.position.z > -343, 'fast flying wall collision', pos())
+    g.go('L01')
+    step(2)
+    g.updateHUD()
+    check(g.nearest === 'L01', 'landmark radius', g.nearest)
+    g.go('G01')
+    n.press('KeyD')
+    step(10)
+    n.clear()
+    const x0 = n.position.x
+    step(20)
+    check(Math.abs(n.position.x - x0) < 0.01 && n.keys.size === 0, 'clear held keys on blur')
+    g.go('G01')
+    const walkTo = (x, north) => {
+      n.press('KeyW')
+      n.press('ShiftLeft')
+      for (let i = 0; i < 3600; i++) {
+        const dx = x - n.position.x,
+          dy = north + n.position.z
+        if (Math.hypot(dx, dy) < 0.22) {
+          n.clear()
+          return
+        }
+        n.yaw = Math.atan2(dx, dy)
+        n.step()
+      }
+      throw Error('Blocked en route to ' + [x, north] + ' at ' + pos())
+    }
+    for (const [x, north] of [
+      [4.35, 16],
+      [-1, 45],
+      [2.5, 150],
+      [4, 240],
+      [-10, 260],
+      [-15, 271],
+      [-81, 276],
+      [-105, 284],
+      [-105, 315],
+    ]) {
+      walkTo(x, north)
+    }
+    g.updateHUD()
+    check(g.nearest === 'L03', 'full continuous G01 → L01 → L03 route', pos())
+    document.body.dataset.done = 'passed'
+  } catch (e) {
+    report('FAIL', e.message)
+    document.body.dataset.done = 'failed'
+    console.error(e)
+  }
+</script>

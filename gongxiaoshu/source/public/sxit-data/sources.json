@@ -1,0 +1,55 @@
+{
+  "manifest": {
+    "version": "v20261116",
+    "buildings": "v20261116/buildings.pmtiles",
+    "roads": "v20261116/roads.pmtiles",
+    "osmTimestamp": "2026-11-16T01:00:05Z",
+    "format": "map3d-osm-json",
+    "formatVersion": 1,
+    "zoom": 14,
+    "water": "water/20261126/water.pmtiles",
+    "waterSource": "OSM water polygons (osmdata.openstreetmap.de), 2026-11-26",
+    "tiles": {
+      "buildings": {
+        "source": "v20261116/buildings.pmtiles",
+        "base": "v20261116/buildings",
+        "zoom": 14,
+        "indexZoom": 6
+      },
+      "water": {
+        "source": "water/20261126/water.pmtiles",
+        "base": "water/20261126/water",
+        "zoom": 10,
+        "indexZoom": 2
+      }
+    }
+  },
+  "base": "https://cdn.map3d.fleet.im",
+  "osm": "© OpenStreetMap contributors, ODbL 1.0 · https://www.openstreetmap.org/copyright",
+  "elevation": "Terrain Tiles (AWS), https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png · https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+  "localCoverageZ14": {
+    "x": [
+      13359,
+      13364
+    ],
+    "y": [
+      6324,
+      6329
+    ]
+  },
+  "elevationZ13": {
+    "x": [
+      6678,
+      6683
+    ],
+    "y": [
+      3160,
+      3165
+    ]
+  },
+  "localTiles": {
+    "roads": 36,
+    "buildings": 24
+  },
+  "notes": "Subset for stock preview. OSM building files and unpacked PMTiles road features are unchanged. Local indexes are bounded to these tiles. The 2/3/1 sea index is the original. No campus-specific heights added."
+}

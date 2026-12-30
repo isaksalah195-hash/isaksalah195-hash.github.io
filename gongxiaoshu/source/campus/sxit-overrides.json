@@ -1,0 +1,266 @@
+{
+  "version": 1,
+  "stage": "review",
+  "sourceSnapshot": "2026-11-16T01:00:05Z",
+  "attribution": "© OpenStreetMap contributors / ODbL 1.0 · way/707165258 · https://www.openstreetmap.org/copyright",
+  "buildings": {
+    "way/1453597053": {
+      "assetId": "B01",
+      "sourceName": "行知楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597046": {
+      "assetId": "B02",
+      "sourceName": "勤学楼",
+      "displayName": null,
+      "osmLevels": 10,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453539737": {
+      "assetId": "B03",
+      "sourceName": "山西工程技术学院图书馆",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1395173380": {
+      "assetId": "B04",
+      "sourceName": "山西工程技术学院体育馆",
+      "displayName": null,
+      "osmLevels": 3,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1548039400": {
+      "assetId": "B06",
+      "sourceName": "思辨楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1425529091": {
+      "assetId": "B07",
+      "sourceName": "思源楼",
+      "displayName": null,
+      "osmLevels": 6,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1395173381": {
+      "assetId": "B08",
+      "sourceName": "思齐楼",
+      "displayName": null,
+      "osmLevels": 7,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597048": {
+      "assetId": "R01",
+      "sourceName": "工程训练中心",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597047": {
+      "assetId": "R02",
+      "sourceName": "工程创新中心",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597056": {
+      "assetId": "S03",
+      "sourceName": "球类体育馆",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597058": {
+      "assetId": "H03",
+      "sourceName": "实习工厂",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597062": {
+      "assetId": "H04",
+      "sourceName": "大数据中心",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1425529092": {
+      "assetId": "Q01",
+      "sourceName": "勤学楼",
+      "displayName": "致学楼",
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597052": {
+      "assetId": "Q02",
+      "sourceName": "思齐楼",
+      "displayName": "思贤楼",
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597063": {
+      "assetId": "MZ01",
+      "sourceName": "教师公寓-1号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597064": {
+      "assetId": "MZ02",
+      "sourceName": "教师公寓-2号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597065": {
+      "assetId": "MZ03",
+      "sourceName": "教师公寓-3号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597066": {
+      "assetId": "YH01",
+      "sourceName": "育慧园-1号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597067": {
+      "assetId": "YH02",
+      "sourceName": "育慧园-2号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597068": {
+      "assetId": "YH03",
+      "sourceName": "育慧园-3号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597060": {
+      "assetId": "RZ01",
+      "sourceName": "润泽园-1号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    },
+    "way/1453597061": {
+      "assetId": "RZ02",
+      "sourceName": "润泽园-2号楼",
+      "displayName": null,
+      "osmLevels": null,
+      "heightM": null,
+      "levels": null,
+      "levelHeightM": null,
+      "evidence": null,
+      "status": "[待核实]"
+    }
+  },
+  "pending": [
+    {
+      "osmRef": "relation/21201876",
+      "osmName": "智泉双创学院",
+      "outerWays": [
+        "way/1453597050",
+        "way/1548039399"
+      ],
+      "candidateAssets": [
+        "R04",
+        "R04A"
+      ],
+      "assignTo": null,
+      "status": "[待核实]"
+    }
+  ]
+}

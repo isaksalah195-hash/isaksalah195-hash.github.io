@@ -1,0 +1,58 @@
+{
+  "version": "0.3",
+  "indoor": [
+    {
+      "assetId": "H08",
+      "name": "小二楼",
+      "parentAssetId": "F05",
+      "floor": 2,
+      "useParentLocation": true,
+      "createBuilding": false,
+      "evidence": "U03 用户确认"
+    }
+  ],
+  "candidates": [
+    {
+      "assetId": "F02",
+      "compareWith": "F01",
+      "note": "[参考估算] 标注学致苑食堂一层的商户点与学聚苑餐厅点相距约 4 米，是否同址或更名[待核实]。",
+      "status": "[待核实]"
+    },
+    {
+      "assetId": "S07",
+      "compareWith": "S01",
+      "note": "[参考估算] 该参考点落在东操场（东体育场）的地图轮廓内。两套地图有偏移，实际归属[待核实]。",
+      "status": "[待核实]"
+    },
+    {
+      "assetId": "H10",
+      "compareWith": "B03",
+      "note": "[参考估算] 该参考点落在图书馆的地图轮廓内。两套地图有偏移，实际归属[待核实]。",
+      "status": "[待核实]"
+    },
+    {
+      "assetId": "H12",
+      "compareWith": "B07",
+      "note": "[参考估算] 该参考点落在思源楼的地图轮廓内。两套地图有偏移，实际归属[待核实]。",
+      "status": "[待核实]"
+    },
+    {
+      "assetId": "H13",
+      "compareWith": "B06",
+      "note": "[参考估算] 该参考点落在思辨楼的地图轮廓内。两套地图有偏移，实际归属[待核实]。",
+      "status": "[待核实]"
+    },
+    {
+      "assetId": "H14",
+      "compareWith": "B02",
+      "note": "[参考估算] 该参考点落在勤学楼的地图轮廓内。两套地图有偏移，实际归属[待核实]。",
+      "status": "[待核实]"
+    },
+    {
+      "assetId": "H16",
+      "compareWith": "B04",
+      "note": "[参考估算] 该参考点落在体育馆的地图轮廓内。两套地图有偏移，实际归属[待核实]。",
+      "status": "[待核实]"
+    }
+  ]
+}

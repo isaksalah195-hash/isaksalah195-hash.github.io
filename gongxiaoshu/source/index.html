@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>山西工程技术学院 · 阳泉 | map3d</title>
+    <script>
+      // light / dark before the first paint (no flash): saved choice, else the system setting (see src/state/theme.ts)
+      (function () {
+        var choice = "system";
+        try {
+          choice = localStorage.getItem("map3d.theme") || "system";
+        } catch (e) {}
+        var dark = choice === "dark" || (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <p style="font: 15px system-ui; padding: 20px">
+        山西工程技术学院 · 地图加载中　
+        <a id="campus-review" href="./campus.html">打开二维核对图</a>
+      </p>
+    </div>
+    <script>
+      if (location.protocol === "file:" && !location.pathname.endsWith("/dist/index.html")) {
+        document.getElementById("campus-review").href = "./public/campus.html";
+        document.querySelector("#root p").firstChild.textContent = "map3d 需要启动本机服务。可直接查看　";
+      }
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
