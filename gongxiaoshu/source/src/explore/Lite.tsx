@@ -107,7 +107,7 @@ export default function Lite({ data, reason }: { data: Atlas; reason?: string })
       <button className="close" aria-label="关闭" onClick={()=>setOpen(false)}><X size={18}/></button>
       <h2>校园名录</h2>
       <label className="dirSearch"><Search size={18}/><input type="search" placeholder="搜索地点或编号" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <div className="dirList">{data.places.filter(p=>(p.id+p.name+(p.parts||[]).map(x=>x.label).join('')).toLowerCase().includes(query.trim().toLowerCase())).map(p=>
+      <div className="dirList">{data.places.filter(p=>(p.id+p.name+(p.id==='H02'?'快递站':'')+(p.parts||p.access||[]).map(x=>x.label).join('')).toLowerCase().includes(query.trim().toLowerCase())).map(p=>
         <button key={p.id} className="dirItem" onClick={()=>go(p)}>{p.id}　{p.name}{p.unlocated?' [待核实]':''}</button>)}</div>
     </section></div>}
   </main>

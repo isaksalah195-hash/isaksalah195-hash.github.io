@@ -796,6 +796,10 @@ export class MaterialLibrary {
       plaza: buildStoneAshlarSet(6, 6, 0.45, false),
       stone: buildStoneAshlarSet(5, 10, 0.85, false),
       redwall: buildRealStoneWallSet(true),
+      coating: {
+        normalMap: surfaces.plaster.normalMap,
+        normalScale: 0.095, roughness: 0.86, metalness: 0, envMapIntensity: 0.51,
+      },
       stucco: {
         ...surfaces.plaster,
         roughness: 0.81,

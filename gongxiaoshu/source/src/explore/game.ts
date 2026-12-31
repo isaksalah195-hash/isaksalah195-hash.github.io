@@ -191,7 +191,7 @@ export class Game {
       const stops = p.parts ?? p.access ?? []
       for (const stop of stops) this.entries.set(stop.id, { id: p.id, arrival: stop.arrival })
       if (p.parts) this.entries.set(p.id, { id: p.id, arrival: p.parts[0].arrival })
-      if (p.arrival && p.outlineKind === 'overlap_candidate')
+      if (p.arrival && !p.unlocated && !p.parentAssetId)
         this.entries.set(p.id, { id: p.id, arrival: p.arrival })
     }
     this.mixer = new T.AnimationMixer(player)
@@ -459,6 +459,11 @@ export class Game {
         this.nearest = p.id
       }
     })
+    // The gallery projects beyond the F01 footprint, almost to the dorm facade.
+    if (x >= 137.25 && x <= 148.9 && -z >= 788.7 && -z <= 830.5) this.nearest = 'F01'
+    if (x >= 15 && x <= 33 && -z >= 466 && -z <= 473) this.nearest = 'H01'
+    if (x >= -29 && x <= -7 && -z >= 466 && -z <= 473) this.nearest = 'H02'
+    if (x >= 35.5 && x <= 56.5 && -z >= 466.8 && -z <= 492.5) this.nearest = 'B04'
     const pool = this.place('H16')
     if (pool?.arrival && Math.hypot(x - pool.anchor[0], z + pool.anchor[1]) < 15 && y < pool.anchor[2] + 2)
       this.nearest = 'H16'

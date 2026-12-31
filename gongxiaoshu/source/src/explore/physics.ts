@@ -120,8 +120,8 @@ export class Navigator {
     this.ground = accelerate(collision.getObjectByName('Ground')!)
     this.solid = accelerate(collision.getObjectByName('Solids')!)
   }
-  floor(x: number, z: number) {
-    this.ray.origin.set(x, 340, z)
+  floor(x: number, z: number, ceiling = 340) {
+    this.ray.origin.set(x, ceiling, z)
     const hit = this.ground.raycastFirst(this.ray, DoubleSide, 0, 460)
     this.wasWalkable = Math.abs(hit?.face?.normal.y ?? 0) >= slope
     return hit ? hit.point.y + 0.077 : -50
@@ -156,7 +156,10 @@ export class Navigator {
     this.flying = false
     this.yaw = route.yaw
     this.face = -this.yaw
-    this.pitch = route.id === 'L03' ? -0.025 : 0.085
+    this.pitch = route.id === 'L03' ? -0.025 :
+      route.id === 'Q02' ? -0.153 : route.id === 'F01' ? -0.082 :
+      route.id === 'H01' ? -0.123 : route.id === 'H02' ? -0.04 :
+      route.id === 'F01-LIFT' ? -0.12 : 0.085
     this.distance = 5.55
     this.arm = this.distance
     return true
@@ -268,11 +271,15 @@ export class Navigator {
       p.x = MathUtils.clamp(p.x, -428, 476)
       p.z = MathUtils.clamp(p.z, -1055, 78)
       p.y = Math.min(p.y, 280)
-      let floor = this.floor(p.x, p.z)
+      // Walking under the enclosed gallery must not jump to its upper deck.
+      // Other samplers (teleports and collectibles) still query the highest surface.
+      const probeY = p.y + 0.56
+      let floor = this.floor(p.x, p.z, probeY)
+      if (floor === -50) floor = this.floor(p.x, p.z)
       if (!this.wasWalkable && p.y < floor && !this.flying) {
         p.x = ox
         p.z = oz
-        floor = this.floor(p.x, p.z)
+        floor = this.floor(p.x, p.z, probeY)
       }
       if (p.y <= floor + (!this.flying && prev && this.vel.y <= 0 ? 0.14 : 0)) {
         p.y = floor

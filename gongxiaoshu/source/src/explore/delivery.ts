@@ -27,7 +27,9 @@ async function valid(blob: Blob, part: Part) {
   const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
   return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('') === part.hash
 }
-async function download(url: string, part: Part, progress: (bytes: number) => void) {
+// A ranged retry can reuse bytes received before the connection broke. Servers
+// without Range support return 200, in which case start with the complete body.
+async function download(url: string, part: Part, progress: (bytes: number) => void, partial: { data: Blob }) {
   const ctl = new AbortController()
   let timer = 0
   // Time out only a stalled stream. A healthy slow connection can keep going.
@@ -37,19 +39,35 @@ async function download(url: string, part: Part, progress: (bytes: number) => vo
   }
   refresh()
   try {
-    const res = await fetch(url, { signal: ctl.signal, cache: 'no-store' })
+    const offset = partial.data.size
+    const res = await fetch(url, {
+      signal: ctl.signal, cache: 'no-store',
+      headers: offset ? { Range: 'bytes=' + offset + '-' } : undefined,
+    })
+    if (res.status === 416) partial.data = new Blob()
     if (!res.ok) throw Error('HTTP ' + res.status)
+    if (res.status === 206) {
+      const range = res.headers.get('Content-Range') || ''
+      if (range !== 'bytes ' + offset + '-' + (part.bytes - 1) + '/' + part.bytes) {
+        partial.data = new Blob()
+        throw Error('下载范围不匹配')
+      }
+    } else partial.data = new Blob()
     const stream = res.body?.getReader()
-    const chunks: BlobPart[] = []
+    const chunks: BlobPart[] = [partial.data]
     if (stream) {
-      let size = 0
-      for (;;) {
-        const { done, value } = await stream.read()
-        if (done) break
-        refresh()
-        chunks.push(value)
-        size += value.length
-        progress(Math.min(part.bytes, size))
+      let size = partial.data.size
+      try {
+        for (;;) {
+          const { done, value } = await stream.read()
+          if (done) break
+          refresh()
+          chunks.push(value)
+          size += value.length
+          progress(Math.min(part.bytes, size))
+        }
+      } finally {
+        partial.data = size < part.bytes ? new Blob(chunks) : new Blob()
       }
     } else chunks.push(await res.arrayBuffer())
     const blob = new Blob(chunks)
@@ -96,16 +114,17 @@ export async function prepareWeb(report: (label: string, pct: number) => void) {
         } catch { /* Restricted storage still allows online play. */ }
       }
       if (!blob) {
+        const partial = { data: new Blob() }
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            blob = await download(url, part, paint)
+            blob = await download(url, part, paint, partial)
             break
           } catch {
             if (attempt === 2 || navigator.onLine === false) {
               stopped = true
               throw Error('部分校园资源未能下载，请检查网络后重试。也可以先玩二维版。')
             }
-            paint(0, '连接中断，正在重试 ' + (attempt + 1) + '/2')
+            paint(partial.data.size, '连接中断，正在重试 ' + (attempt + 1) + '/2')
             await pause(600 * (attempt + 1))
           }
         }

@@ -15,7 +15,7 @@ import os, sys, random
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from kit import *
 from surroundings import build_surroundings
-import landmarks
+import landmarks, frontages
 from functools import lru_cache
 
 reset()
@@ -45,6 +45,7 @@ fontpath = next(
 if not fontpath:
     raise Exception('Set CAMPUS_FONT to a Chinese font file')
 font = bpy.data.fonts.load(fontpath)
+front_font = bpy.data.fonts.load('C:/Windows/Fonts/simhei.ttf') if Path('C:/Windows/Fonts/simhei.ttf').is_file() else font
 
 
 def place(batch, id, zone, pos, info, extra=None):
@@ -157,6 +158,17 @@ def sample(x, y):
         # R03 Rose Tech Park & G02 East Gate gentle approach road terrace
         east_target = mix(15.2, 11.4, smooth((x - 210) / 235))
         z = mix(z, east_target, east_blend * box_mask(x, y, 335, 330, 125, 85, 30))
+
+    # Street video 00:05–00:29. The clinic lane sits below the gym terrace.
+    # Two 3.2 m rises with a level intermediate landing [参考估算].
+    if -97 < x < 111 and 444 < y < 644:
+        blend = (smooth((x+97)/49) * (1-smooth((x-72)/39)) *
+                 smooth((y-444)/16) * (1-smooth((y-604)/40)))
+        lift = max(0,min(8,y-472)) + max(0,min(8,y-484))
+        z = mix(z,21.4 + lift*.4, blend)
+    # Keep the south podium and first riser level within the existing plaza.
+    if 128 < x < 200 and 385 < y < 465:
+        z = mix(z,22.25,box_mask(x,y,164,425,28,30,9))
 
     # L02: continuous south hollow, asymmetric ridge and level pads. All heights
     # are visual estimates (not survey data). Bake before the shared grid is built.
@@ -362,7 +374,25 @@ for index in (8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23):
 path(src['roads'][17][:15], 5.5, True)
 path(main, 6.1, True)
 # North extension connecting central axis (5.34, 415) -> B04 Gymnasium plaza (5, 498)
-path([(5.34, 414.95), (5.0, 496.5)], 4.8, True)
+path([(46.0, 417.0), (46.0, 467.25)], 3.45)
+# Paving and kerbs of the lower service lane. Maintain a clear view down the steps.
+stripe(-49,467.23,73,467.23,-3.12,3.12,.065,'858688_asphalt')
+stripe(-49,462,73,462,-2.22,2.11,.062,'BBA593_paver')
+stripe(-49,471.57,73,471.57,-1.22,1.18,.064,'C1B6A4_paver')
+for l,r in ((-49,36.2),(55.8,73)):
+    for cy in (464.07,470.39):
+        stripe(l,cy,r,cy,-.12,.12,.089,MAT_CURB_STONE)
+stripe(37,446,55,446,-22,18,.049,'C0B19D_paver')
+stripe(-44,498.67,69,495.1,-6.82,-4.48,.088,'BC8F78_paver')
+stripe(-44,498.67,69,495.1,4.48,7.34,.088,'BC8F78_paver')
+stripe(-44,498.67,69,495.1,7.42,7.66,.10,MAT_CURB_STONE)
+stripe(-30,519,68,516,-10.82,12.55,.047,'B3AAA1_paver')
+stripe(137.6,784.85,137.6,851.68,-12.28,.3,.061,'AAA7A0_paver')
+stripe(161,396,182,396,-6,6,.058,MAT_PLAZA_TILE)
+for tx in (139.4,143.2,147.):
+    stripe(tx,785,tx,851.55,-.018,.018,.069,'807E79_stone')
+for ty in range(788,852,5):
+    stripe(137.65,ty,149.8,ty,-.014,.014,.07,'807E79_stone')
 # Northwest road connecting West Loop (-267, 693) -> S03 Ball Sports Arena & S02 West Stadium
 path([(-250.0, 728.0), (-265.0, 765.0), (-155.0, 842.0), (-102.0, 842.0)], 4.0)
 path([(-98.0, 746.0), (-98.0, 800.0), (22.0, 798.0)], 3.8)
@@ -377,8 +407,8 @@ for x0, y0, x1, y1 in [
     (46, 208, 148, 208), (44, 153, 44, 208), (146, 153, 146, 208),
     (-23, 315, -23, 408), (-103, 278, -103, 302), (-65, 313, 2, 313),
     # North Chongde dormitory courtyard walkways (y=941.5 avenue in front of C-shaped CD10!)
-    (83, 784.8, 198, 784.8), (80, 798, 94, 798), (91.4,798,91.4,803),
-    (84, 826, 96, 826), (118.5,784.8,118.5,789.6), (83, 902, 258, 902), (83, 941.5, 258, 941.5),
+    (83, 784.8, 198, 784.8), (80, 798, 94, 798),
+    (84, 826, 96, 826), (107.6,784.8,107.6,789.6), (83, 902, 258, 902), (83, 941.5, 258, 941.5),
     (103, 941.5, 103, 947.2), (179, 941.5, 179, 947.2), (141, 941.5, 141, 973.5),
     # Mid-west Shangneng dormitory & canteen walkways
     (-262, 542, -113, 542), (-264, 580, -111, 580), (-113, 546, -50, 546),
@@ -438,7 +468,7 @@ for gp in garden_paths:
             stripe(x, y, u, v, *sorted((s * 1.25, s * 1.40)), 0.062, MAT_GRANITE_LIGHT)
 
 # Zebra crosswalks
-for y in [34, 141, 159, 248, 291, 408, 488]:
+for y in [34, 141, 159, 248, 291, 408]:
     x = -3.3 + 0.039 * y if y < 270 else -0.8 if y < 350 else 4.8
     for k in range(-5, 6):
         stripe(x + k - 0.27, y, x + k - 0.27, y + 3.5, -0.54, 0, 0.08, MAT_MARK_WHITE)
@@ -763,8 +793,8 @@ def add_rooftop_details(b, cx, cy, top, span_x, span_y, style, az=0.0, bldg_id='
     if style in ('gym', 'arena'):
         add_curved_vault_roof(b, cx, cy, top, span_x, span_y, az, MAT_ROOF_BLUE if style == 'gym' else '4F7B9E_metal')
         return
-    if style == 'shuangchuang' or bldg_id in ('Q02', 'MZ01', 'MZ02', 'MZ03'):
-        # Reality-verified terracotta-red pitched roofs on 双创中心, 思贤楼 (052), and 明哲园1-3号 (063-065)!
+    if style == 'shuangchuang' or bldg_id in ( 'MZ01', 'MZ02', 'MZ03'):
+        # Reality-verified terracotta-red pitched roofs on 双创中心 and 明哲园1-3号 (063-065)!
         add_pitched_gable_roof(b, cx, cy, top, span_x, span_y, az, MAT_ROOF_RED)
         return
     if bldg_id == 'H03':
@@ -1020,7 +1050,7 @@ def build_detailed_polygon_building(b, id, poly, levels, color, style, sign_labe
         b.prism(poly, base + 0.44, top, color, smooth=(style == 'curved'))
 
     solid.prism(poly, bottomZ, top + 0.55, MAT_GRANITE_DARK)
-    if style not in ('gym', 'arena', 'shuangchuang') and id not in ('Q02', 'MZ01', 'MZ02', 'MZ03', 'H03'):
+    if style not in ('gym', 'arena', 'shuangchuang') and id not in ( 'MZ01', 'MZ02', 'MZ03', 'H03'):
         roof_mat = MAT_ROOF_RED if style in ('apart', 'sixian', 'canteen') else MAT_ROOF_SLATE
         b.prism(poly, top, top + 0.48, roof_mat)
     add_rooftop_details(b, cx, cy, top, span_w, span_d, style, main_az, id)
@@ -1442,20 +1472,6 @@ def build_detailed_polygon_building(b, id, poly, levels, color, style, sign_labe
                 add_grounded_entrance_stairs(b, midX, midY, nx, ny, az, base, pw_b08 - 0.8, 4.5, start_off=0.0, cheek_mat=MAT_GRANITE_WARM)
                 px_s, py_s = midX + nx * 4.42, midY + ny * 4.42
                 b.text('思 齐 楼', px_s, py_s, base + 4.25, 4.6, MAT_LACQUER_RED, -1, 0.022, font, out_az)
-            elif id == 'Q02':
-                # 思贤楼: Coral portico + real glass double doors + grounded podium & wide stairs (fixes +2.85m float!)
-                trim(0.5, (base + top) * 0.5 + 1.2, 11.5, top - base - 2.6, 0.45, MAT_GLASS_CURTAIN, 0.18)
-                trim(0.5, base + 4.35, 16.5, 1.45, 4.8, MAT_CORAL_WALL, 2.35)
-                trim(0.5, base + 5.15, 17.1, 0.24, 5.1, MAT_WHITE_TRIM, 2.42)
-                for s in (-1, 1):
-                    trim(0.5 + s * 6.8 / L, base + 2.0, 0.85, 4.1, 0.85, MAT_CORAL_WALL, 4.25)
-                    trim(0.5 + s * 6.8 / L, base + 0.28, 1.08, 0.56, 1.08, MAT_GRANITE_DARK, 4.25)
-                    trim(0.5 + s * 5.8 / L, base + 0.72, 0.22, 0.95, 3.2, MAT_WHITE_TRIM, 3.2)
-                trim(0.5, base + 3.45, 9.2, 0.48, 0.18, 'D93025_emissive', 2.2)
-                add_glass_double_door(b, midX, midY, nx, ny, az, base, 6.2, 3.3, 0.24)
-                add_grounded_entrance_stairs(b, midX, midY, nx, ny, az, base, 15.6, 4.8, start_off=0.0, cheek_mat=MAT_GRANITE_LIGHT)
-                px_s, py_s = midX + nx * 4.82, midY + ny * 4.82
-                b.text('思 贤 楼', px_s, py_s, base + 4.42, 4.8, MAT_WHITE_TRIM, -1, 0.025, font, out_az)
             elif id in ('Q01', 'B06'):
                 # 致学楼 & 思辨楼: Curved-academic red-and-cream twin-column portico + grounded steps!
                 can_w = min(13.2, L * 0.62)
@@ -1514,11 +1530,16 @@ for id, (levels, color, style, zone, sign_lbl, info) in osm_profiles.items():
     a = records[id]
     poly = a['poly'][:-1]
     b = Batch()
-    base, top = build_detailed_polygon_building(b, id, poly, levels, color, style, sign_lbl)
+    if id == 'Q02':
+        base, top = frontages.sixian(b, solid, ground, height, poly, front_font)
+    else:
+        base, top = build_detailed_polygon_building(b, id, poly, levels, color, style, sign_lbl)
+    if id=='Q02':
+        info='博学广场东侧。砖红墙面、白色挑檐和转角玻璃幕墙，入口有中英文楼名、白石栏杆和成组灯柱。裙楼与高楼的分层及高度 [参考估算]。'
     eff_top = top + (3 * 3.82 if id == 'B02' else 0.0)
     place(
         b, id, zone, [a['pt'][0], a['pt'][1], round(eff_top + 1.3, 2)], info,
-        {'outline': poly, 'outlineKind': 'osm', 'visualHeightEstimate': round(eff_top - base, 2), 'heightStatus': '[参考估算]', 'measuredHeight': None},
+        {'outline': poly, 'outlineKind': 'osm', **({'arrival':[168.9,393.0,0.0]} if id=='Q02' else {}), 'visualHeightEstimate': round(eff_top - base, 2), 'heightStatus': '[参考估算]', 'measuredHeight': None},
     )
 
 # 2) R04 大学生双创中心 — User-confirmed between L02 地质文化园 & S02 西操场 (OSM relation/21201876 two candidate rings, video 02:11, 03:22, 03:24!)
@@ -1931,13 +1952,13 @@ for sid, dx_c, dy_c, dw, dd, lbl in sn_specs:
 
 # Dining Halls: F01 学聚苑餐厅, F03 梦清苑餐厅, F04 梦华苑餐厅, F05 学汇苑餐厅 (2F = H08 小二楼!)
 f01=Batch()
-f01_outline,f01_base,f01_top=landmarks.dining(f01,solid,ground,height,font)
+f01_outline,f01_base,f01_top=frontages.dining(f01,solid,ground,height,front_font)
 place(f01,'F01','食堂餐饮',[117.5,824,round(f01_top+1.3,2)],
-      '学聚苑综合楼共四层，外置扶梯直达四楼，侧面另有一层餐厅。沿扶梯向北可步行至四楼平台。扶梯朝向、附餐厅方位和外立面 [待核实]。',
+      '学聚苑主楼四层，侧面另有一层餐厅。沿蓝色拱棚扶梯向前走，从四层连廊左转到餐厅。灰白外墙、雨棚及门前坡道参考实拍，朝向和尺寸 [待核实]。',
       dict(outline=f01_outline,outlineKind='illustrative_poi',visualHeightEstimate=round(f01_top-f01_base,2),
            heightStatus='[参考估算]',measuredHeight=None,floor='主楼四层，侧餐厅一层',
            note='用户确认层数、外扶梯与侧餐厅。采购资料中综合楼约 9866 ㎡，模型分配面积 [参考估算]。与学致苑关系 [待核实]。',
-           access=[dict(id='F01-LIFT',label='扶梯口',arrival=[91.4,798.4,0.]),dict(id='F01-SIDE',label='侧餐厅',arrival=[118.5,783.8,0.])]))
+           access=[dict(id='F01-LIFT',label='扶梯口',arrival=[147.2,796.7,0.]),dict(id='F01-SIDE',label='侧餐厅',arrival=[107.6,783.8,0.])]))
 canteen_specs = [
 
     ('F03', -156, 472, 34, 20, 2, '梦清苑餐厅', '中西生活区餐饮建筑（暖黄墙面配中国红挑檐与拱窗门厅示意体块，具体边界与层数 [待核实]）。'),
@@ -1956,18 +1977,18 @@ for fid, fx_c, fy_c, fw, fd, flv, flbl, finfo in canteen_specs:
         {'outline': fpoly, 'outlineKind': 'illustrative_poi', 'visualHeightEstimate': round(top_f - base_f, 2), 'heightStatus': '[参考估算]', 'measuredHeight': None},
     )
 
-# Service Strip South of Gymnasium: H01 医务室 & H02 菜鸟驿站 + Commercial Convenience Shop Strip (video 03:31!)
-for hid, hx_c, hy_c, hw, hd, hlbl, hinfo in [
-    ('H01', 24.0, 478.0, 18.0, 10.5, '校医务室', '体育馆南侧服务带医务室（两套地图点位相差约 150 米，现址与建筑归属 [待核实]）。'),
-    ('H02', -18.0, 478.0, 22.0, 10.5, '菜鸟驿站·超市', '体育馆南侧校园快递与生活超市服务点（参考视频红色门头商业带示意，迁址与共享楼体 [待核实]）。'),
+# The storefronts share the lower street. Shop divisions remain illustrative.
+for hid,cx,hw,description in [
+    ('H01',24.,18.,'体育馆前台阶下方的服务街，白色墙板、蓝色檐口和侧墙宣传栏参考实拍。医务室门位及其与相邻店面的分界 [待核实]。'),
+    ('H02',-18.,22.,'体育馆前服务街的快递点。沿下层街道向东可到台阶和医务室。分拣柜与店面布局 [参考估算]，准确门位 [待核实]。'),
 ]:
-    hb = Batch()
-    hpoly = rect_poly(hx_c, hy_c, hw, hd, -0.03)
-    base_h, top_h = build_detailed_polygon_building(hb, hid, hpoly, 2, MAT_CREAM_WALL, 'canteen', hlbl)
-    place(
-        hb, hid, '后勤配套', [hx_c, hy_c, round(top_h + 1.2, 2)], hinfo,
-        {'outline': hpoly, 'outlineKind': 'illustrative_poi', 'visualHeightEstimate': round(top_h - base_h, 2), 'heightStatus': '[参考估算]', 'measuredHeight': None},
-    )
+    hb=Batch()
+    base_h,top_h=frontages.service(hb,solid,ground,height,front_font,hid,cx,hw)
+    place(hb,hid,'后勤配套',[cx,478.,round(top_h+1.2,2)],description,
+          dict(outline=rect_poly(cx,478.,hw,10.5),outlineKind='illustrative_poi',
+               visualHeightEstimate=round(top_h-base_h,2),heightStatus='[参考估算]',measuredHeight=None,
+               arrival=[cx,468.84 if hid=='H01' else 467.25,0.],where='体育馆前下层服务街',
+               access=[dict(id=hid+'-STAIR',label='馆前台阶',arrival=[39.33,467.55,0.])]))
 
 # ---------------------------------------------------------------------------
 # 5) Register Co-Located / Overlapping Candidates & Pending-Location Archive
@@ -2063,15 +2084,18 @@ def path_clearance(x,y):
     return not (abs(x+135)<4 and 645<y<680 or math.hypot(x+178,y-682)<7
                 or math.hypot(x+128,y-686)<12 or math.hypot(x+18,y-704)<6)
 
-def plant(x, y, kind, size):
-    if (84<x<146 and 782<y<853) or (89<x<193 and 944<y<991) or (83<x<164 and 497<y<528) or (-114<x<-90 and 613<y<648) or (-2<x<38 and 508<y<537) or (
+def plant(x, y, kind, size, *, curated=False):
+    if not curated and (-47 < x < 73 and 457 < y < 530 or 136 < x < 151 and 781 < y < 855):
+        rng.random()
+        return
+    if not curated and ((84<x<146 and 782<y<853) or (89<x<193 and 944<y<991) or (83<x<164 and 497<y<528) or (-114<x<-90 and 613<y<648) or (-2<x<38 and 508<y<537) or (
         -253<x<0 and 638<y<734 and not path_clearance(x,y)
     ) or (
         # Keep official map plazas, B06 promenade, Small Ring Rotunda (126, 307), SW Circle (46.5, 306), Chaoyang/Boxue Plazas & Parking Lots clear!
         (14<x<96 and 28<y<108) or (41<x<147 and 152<y<198) or (77<x<98 and 270<y<410)
         or (41<x<133 and 343<y<374) or (-25<x<191 and 399<y<426) or (37<x<73 and 806<y<860)
         or math.hypot(x - 126.0, y - 307.0) < 13.5 or math.hypot(x - 46.5, y - 306.0) < 8.5
-    ):
+    )):
         rng.random()
         return
     h = height(x, y)
@@ -2207,6 +2231,65 @@ for i in range(560):
 # Streetlights, Tiered Gymnasium Hillside Staircase (video 01:55-01:57!),
 # Cultural Stones, Pergola, Pavilion, Benches, Campus Shuttle & Cars
 # ---------------------------------------------------------------------------
+# Preserve the old seeded layout. Filter new rows against road edges, doors,
+# neighbouring crowns, playing fields, and the surveyed campus boundary.
+tree_rng=random.Random(413)
+tree_spots=[(x,y) for x,y,_,k,*_ in plants if k<4]
+def new_tree(x,y,kind,h,priority=False):
+    if any((x-a)**2+(y-b)**2 < (3.0 if priority else 5.2)**2 for a,b in tree_spots):
+        return
+    if not priority:
+        if hits_building(x,y) or not path_clearance(x,y):
+            return
+        boundary=src['boundary']
+        if sum((v>y)!=(q>y) and x<u+(p-u)*(y-v)/(q-v)
+               for (u,v),(p,q) in zip(boundary,boundary[1:]+boundary[:1]))%2==0:
+            return
+        for road_id in (1,8,9,10,11,12,13,14,15,16,17,18,19,23):
+            road=src['roads'][road_id]
+            for (a,b),(p,q) in zip(road,road[1:]):
+                dx,dy=p-a,q-b
+                k=max(0,min(1,((x-a)*dx+(y-b)*dy)/max(.001,dx*dx+dy*dy)))
+                if (x-a-k*dx)**2+(y-b-k*dy)**2 < (9.7 if road_id in (1,17) else 6.78)**2:
+                    return
+    before=len(plants)
+    plant(x,y,kind,h,curated=priority)
+    if len(plants)>before:
+        tree_spots.append((x,y))
+
+# Photo: tall, narrow cypresses on the flanks, clear sightline to the lettering.
+for tx in (141.7,146,150.5,155,159.4,180.8,185.2,189.4):
+    ty=411.4-(tx-143)*.074
+    new_tree(tx,ty,3,tree_rng.uniform(8.5,11.69),True)
+    for d in (-1.25,0,1.25):
+        plant(tx+d,ty-1.4,4,1.13,curated=True)
+for tx in (-42,-35,-28,-21,-13,-5,3,10,19,26,33,58,65):
+    new_tree(tx,506.78-.032*tx,0,tree_rng.uniform(9.6,12.8),True)
+for tx in (-39,-32,-24,-16,-8,0,8,16,20,28,32,60,68):
+    new_tree(tx,463.59,0,tree_rng.uniform(8.8,11),True)
+    if tx not in (-16,20,28,0,8):
+        new_tree(tx+1,470.53,0,tree_rng.uniform(8.3,10.6),True)
+for tx in (40.35,52.45):
+    for ty in (427,434,441,448,455):
+        new_tree(tx,ty,0,tree_rng.uniform(8.25,10),True)
+for tx in (99,105,111,117,123,129,134):
+    new_tree(tx,855,0,tree_rng.uniform(6.7,8.75),True)
+for tx in (121,126.7,132.4):
+    new_tree(tx,792.6,3,7.5,True)
+# Additional avenue trees and small groups in the west and north courtyards.
+for ax,ay,bx,by,n in [
+    (-249,313,-249,710,48),(-130,435,-130,617,21),(-212,475,-212,604,15),
+    (-199,489,-138,489,8),(-233,548,-142,548,12),(-226,612,-136,612,11),
+    (-56,58,-56,248,22),(-121,63,-121,242,20),(-140,325,-76,325,8),
+    (112,29,112,135,13),(167,68,167,245,20),(162,298,162,390,12),
+    (20,735,20,961,26),(28,741,178,741,18),(204,763,204,969,23),
+    (66,808,66,859,7),(95,863,188,863,10),(97,910,184,910,10),
+    (224,412,224,486,9),(234,524,234,682,18),(38,721,196,721,18)]:
+    for i in range(n):
+        k=i/max(1,n-1)
+        tx,ty=mix(ax,bx,k)+tree_rng.uniform(-.6,.6),mix(ay,by,k)+tree_rng.uniform(-.6,.6)
+        new_tree(tx,ty,tree_rng.choice((0,0,1,2,3)),tree_rng.uniform(6.6,10.7))
+print('TREE COUNT',len(tree_spots))
 props = Batch()
 
 for idx_l, (x, y, h) in enumerate(lamps):
@@ -2226,14 +2309,7 @@ for idx_l, (x, y, h) in enumerate(lamps):
         props.box((x + b_dir * 0.28, y, h + 4.14), (0.52, 0.05, 0.04), MAT_GOLD)
         props.box((x + b_dir * 0.28, y, h + 2.76), (0.52, 0.05, 0.04), MAT_GOLD)
 
-# Tiered Hillside Staircase with Planted Grass Cheeks & Mural Retaining Wall south of B04 Gymnasium (video 01:55-01:57!)
-for st_k in range(10):
-    sy_st = 502.0 + st_k * 1.4
-    sz_st2 = height(5.0, sy_st) + 0.14
-    props.box((5.0, sy_st, sz_st2), (14.0, 1.5, 0.26), MAT_STEP_STONE)
-for s_cheek in (-1, 1):
-    props.box((5.0 + s_cheek * 8.2, 508.5, height(5.0, 508.5) + 0.75), (2.4, 14.5, 1.5), MAT_BUFF_WALL)
-    props.box((5.0 + s_cheek * 8.2, 508.5, height(5.0, 508.5) + 1.55), (1.8, 13.5, 0.22), '4D923F_grass')
+frontages.street(props,solid,ground,height)
 
 # Oval median, Party-building monument ("为党育人 为国育才") & "太行精神培根铸魂" red slogan sign (video 00:10, 00:39!)
 ov_pts = [(-4.2 + 1.85 * cos(2 * pi * i / 28), 27.0 + 7.2 * sin(2 * pi * i / 28)) for i in range(28)]
@@ -2528,7 +2604,7 @@ route = [
     dict(id='L02', spawn=[-102.0, 623.0], yaw=0.0),
     dict(id='R04', spawn=[-65.0, 742.0], yaw=0.0),
     dict(id='R01', spawn=[-267.0, 578.0], yaw=-1.52),
-    dict(id='F01', spawn=[78.5, 791.0], yaw=.91),
+    dict(id='F01', spawn=[143.7, 789.5], yaw=-.092),
     dict(id='G02', spawn=[412.0, 271.5], yaw=1.45),
     dict(id='G03', spawn=[56.0, 988.0], yaw=0.0),
 ]
@@ -2540,7 +2616,7 @@ data = {
     'boundary': src['boundary'],
     'plants': plants,
     'lights': lamps,
-    'roads': [r for r in export_roads if len(r) >= 2],
+    'roads': [r for r in export_roads if len(r) >= 2] + [[[-49,467.23],[73,467.23]],[[46,417],[46,467.23]]],
     'origin': 'G01',
     'backdrop': backdrop,
     'parkPaths': garden_paths[6:],

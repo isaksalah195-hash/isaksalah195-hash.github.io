@@ -482,6 +482,27 @@ function buildConiferGeometry(): T.BufferGeometry {
   return merged
 }
 
+// Dense interior for the upright cypresses. Small changes in radius and tint
+// break up the silhouette, with a single shared instanced mesh for the row.
+function cypressCore() {
+  const geo = new T.LatheGeometry([
+    [0, .14], [.105, .17], [.167, .25], [.158, .36], [.148, .49],
+    [.129, .61], [.105, .74], [.066, .86], [.041, .95], [0, 1.04],
+  ].map(([r, y]) => new T.Vector2(r, y)), 13)
+  const pos = geo.attributes.position
+  const color = []
+  for (let i = 0; i < pos.count; i++) {
+    const noise = Math.sin(4.34 * (i % 130)) * Math.cos(6.94 * (i % 130))
+    const r = 1 + .085 * noise
+    const tone = .58 + .33 * pos.getY(i) + .19 * noise
+    pos.setXYZ(i, pos.getX(i) * r, pos.getY(i), pos.getZ(i) * r)
+    color.push(tone, tone, tone)
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
 function buildShrubGeometry(): T.BufferGeometry {
   // Dense organic hedge / spherical shrub cushion with crossed leaf cards over inner core
   const parts: T.BufferGeometry[] = []
@@ -550,6 +571,8 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
   const blossomCrownGeo = buildBroadleafCrownGeometry(303)
   const willowCrownGeo = buildWillowCrownGeometry()
   const coniferCrownGeo = buildConiferGeometry()
+  const cypress = cypressCore()
+  const coreMat = new T.MeshLambertMaterial({ vertexColors: true, map: surfaces.grass.map })
   const shrubGeo = buildShrubGeometry()
 
   // Materials
@@ -619,9 +642,13 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
       push('shrub', shrubGeo, shrubMat, c, x, y, z, h * 1.25, h * 0.92, h * 1.18, a, v)
     } else if (type === 3) {
       // Deodar Cedar / Chinese Pine / Columnar Cypress
-      const columnar = idx % 4 === 0
+      const sixian = x > 138 && x < 192 && n > 405 && n < 416
+      const columnar = sixian || idx % 4 === 0
+      if (sixian)
+        push('cypress', cypress, coreMat, '#b0c2a1', x, y, z, h*.87, h, h*.87, a, v)
       const spread = columnar ? h * 0.56 : h * 0.96
-      push('ntrk', trunkGeo, naturalTrunkMat, '#ffffff', x, y, z, h * 0.75, h * 0.85, h * 0.75, a, 1)
+      const fork = h * (sixian ? .36 : .75)
+      push('ntrk', trunkGeo, naturalTrunkMat, '#ffffff', x, y, z, fork, h * .85, fork, a, 1)
       push(
         'con',
         coniferCrownGeo,
@@ -754,7 +781,7 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
       for (let i = 0; i < trs.length; i++) {
         const dist = points[i].distanceToSquared(eye)
         const r = range + (state[i] === 1 ? 6 : -4)
-        const level = dist < r * r ? 1 : geo === shrubGeo && dist > range * range * 6 ? 0 : 2
+        const level = dist < r * r ? 1 : geo === cypress || (geo === shrubGeo && dist > range * range * 6) ? 0 : 2
         if (level !== state[i]) {
           changed = true
           state[i] = level

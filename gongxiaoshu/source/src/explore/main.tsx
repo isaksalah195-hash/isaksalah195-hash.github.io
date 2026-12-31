@@ -551,6 +551,8 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
           (a) => a.id.toLowerCase().includes(q) || a.label.toLowerCase().includes(q),
         ) ||
         (p.id === 'F01' && ('学聚苑扶梯'.includes(q) || '学聚苑侧餐厅'.includes(q))) ||
+        (p.id === 'H02' && '快递站'.includes(q)) ||
+        (p.id === 'Q02' && 'sixian building'.includes(q)) ||
         p.zone.toLowerCase().includes(q) ||
         p.where.toLowerCase().includes(q)
       )
@@ -1207,6 +1209,14 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
 }
 
 function Splash({ error = '', label = '正在准备工小书与全校三维实景', percent }: { error?: string; label?: string; percent?: number }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), 12000)
+    return () => window.clearTimeout(t)
+  }, [])
+  const alternate = pack?.onlineOnly
+    ? 'https://isaksalah195-hash.github.io/gongxiaoshu/'
+    : 'https://headless-noxyjdupnsv-haoxuanma735-140c.wix-site-host.com/'
   return (
     <div className="splash">
       <Mark />
@@ -1225,6 +1235,9 @@ function Splash({ error = '', label = '正在准备工小书与全校三维实�
           {percent === undefined ? <div className="progress" /> : <progress max="100" value={percent}/>}
           <a className="liteLink" href={liteURL()}>网络较慢？打开二维轻量版</a>
         </>
+      )}
+      {pack && (slow || error) && (
+        <a className="liteLink" href={alternate}>{pack.onlineOnly ? '改用三维主站' : '改用三维备用站'}</a>
       )}
     </div>
   )

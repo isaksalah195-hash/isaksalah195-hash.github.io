@@ -108,9 +108,9 @@ export const CAMPUS_STAMPS: CampusStamp[] = [
     placeId: 'F01',
     title: '四楼烟火印章',
     subtitle: '学聚苑四楼扶梯观景台',
-    x: 93.2,
+    x: 145.8,
     north: 828.0,
-    story: '沿西侧玻璃顶棚外置扶梯直达学聚苑四楼平台，瑞幸、塔斯汀与四层特色档口烟火气满满！',
+    story: '从蓝色拱棚下走上扶梯，在四楼左转沿连廊走向餐厅。',
   },
   {
     id: 'ST12',

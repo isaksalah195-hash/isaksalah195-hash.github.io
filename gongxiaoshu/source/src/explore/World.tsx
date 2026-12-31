@@ -414,7 +414,7 @@ function Atmosphere({
 
   useFrame(({ camera, clock }, delta) => {
     const p = game.player.position
-    const elapsed = clock.getElapsedTime()
+    const elapsed = clock.elapsedTime
     const dt = Math.min(delta, 0.05)
     atmosphere.update(elapsed, dt, index, studio)
     if (game.ridingShuttle && !studio && !game.overhead) {
@@ -564,8 +564,8 @@ function Atmosphere({
           <pointLight ref={flameLight} position={[0, 18.5, -270]} color="#ff8f3a" distance={75} decay={1.6} intensity={58} />
           <pointLight position={[-3.4, 8.5, 2]} color="#ffd588" distance={58} decay={1.6} intensity={index === 2 ? 42 : 16} />
           <pointLight position={[-106, 22, -335]} color="#ffdf9e" distance={85} decay={1.5} intensity={index === 2 ? 48 : 18} />
-          <pointLight position={[22, 30, -530]} color="#ffe2a8" distance={80} decay={1.5} intensity={index === 2 ? 44 : 16} />
-          <pointLight position={[112, 34, -802]} color="#ffd585" distance={82} decay={1.5} intensity={index === 2 ? 52 : 20} />
+          <pointLight position={[22, 36, -530]} color="#ffe2a8" distance={80} decay={1.5} intensity={index === 2 ? 44 : 16} />
+          <pointLight position={[143, 34, -808]} color="#ffd585" distance={82} decay={1.5} intensity={index === 2 ? 52 : 20} />
           <pointLight ref={playerNightLight} color="#ffdfb0" distance={28} decay={1.8} intensity={18} />
         </>
       )}

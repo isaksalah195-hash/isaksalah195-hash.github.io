@@ -99,7 +99,7 @@
           const old = n.position.y
           n.step()
           worst = Math.max(worst, Math.abs(old - n.position.y))
-          if (!n.grounded || Math.abs(n.position.y - floor(n.position.x, -n.position.z)) > 0.15)
+          if (!n.grounded || Math.abs(n.position.y - n.floor(n.position.x, n.position.z, n.position.y + 0.25)) > 0.15)
             throw Error('lost slope ' + name + ' ' + n.position.toArray())
         }
         if (i === 800) throw Error('blocked ' + name + ' towards ' + [u, v] + ' at ' + n.position.toArray())
@@ -156,14 +156,26 @@
       'F01 main hall and annex entrances',
     )
     const lift = [
-      [91.4, 798.4],
-      [91.4, 802],
-      [91.4, 826.75],
-      [91.4, 828.1],
+      [147.2, 796.7],
+      [147.2, 802],
+      [147.2, 826.75],
+      [147.2, 828.1],
     ]
     walk(lift, 'F01 continuous steps up')
-    check(floor(91.4, 828) - floor(91.4, 801) > 12, 'F01 upper landing')
+    check(floor(147.2, 828) - floor(147.2, 801) > 12, 'F01 upper landing')
     walk(lift.slice().reverse(), 'F01 continuous steps down')
+    walk([[147.2, 827.8],[139,827.8]], 'F01 across covered walkway')
+    walk([[144.55, 794],[144.55,834]], 'F01 lower lane below bridge')
+    for (const id of ['H01','H02','Q02','H01-STAIR','H02-STAIR'])
+      check(game.go(id), 'street entrance '+id)
+    for (const x of [39.33, 51.7]) {
+      walk([[x,467],[x,497]], 'gym steps up '+x)
+      walk([[x,497],[x,467]], 'gym steps down '+x)
+    }
+    check(floor(40,496)-floor(40,467)>6, 'gym terrace above service lane')
+    walk([[169.0,397],[169.72,415.1]], 'Sixian steps up')
+    check(floor(169.72,415.1)-floor(169.0,397)>3.6, 'Sixian raised entrance')
+    check(data.plants.filter(p=>p[3]<4).length>900, 'additional campus trees')
     const az = -0.089,
       c = Math.cos(az),
       s = Math.sin(az)
