@@ -38,7 +38,7 @@ for (const site of ['pages']) {
   }
   for (const [file,bytes] of compact) {
     const [type,encoded] = data[file]
-    if (file.endsWith('route.json') || file.endsWith('halo.svg')) {
+    if (file.endsWith('route.json') || file.endsWith('halo.svg') || type === 'audio/mpeg') {
       // These are enough for the map if no 3D files can be fetched.
       embedded += 'CAMPUS_ASSETS[' + JSON.stringify(file) + ']="data:' + type + ';base64,' + encoded + '";\n'
       continue

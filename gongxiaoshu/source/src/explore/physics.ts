@@ -114,6 +114,10 @@ export class Navigator {
   private jump = false
   private cameraTarget = new V()
   private direction = new V()
+  private cameraProbeOrigin = new V(Infinity, Infinity, Infinity)
+  private cameraProbeDirection = new V()
+  private cameraProbeDistance = 0
+  private cameraProbeLimit = 0
   private wasWalkable = true
   constructor(collision: Object3D) {
     collision.updateMatrixWorld(true)
@@ -311,6 +315,14 @@ export class Navigator {
       Math.sin(this.pitch),
       Math.cos(this.yaw) * Math.cos(this.pitch),
     )
+    // The collision BVHs are static. Reuse the exact sweep result while the
+    // avatar and camera direction are stationary, including spring recovery.
+    if (target.equals(this.cameraProbeOrigin) && dir.equals(this.cameraProbeDirection) &&
+      this.distance === this.cameraProbeDistance) {
+      this.arm = Math.min(this.cameraProbeLimit, MathUtils.damp(this.arm, this.cameraProbeLimit, 6.8, dt))
+      out.copy(target).addScaledVector(dir, this.arm)
+      return target
+    }
     const seg = this.segment,
       radius = 0.204
     seg.start.copy(target)
@@ -342,6 +354,10 @@ export class Navigator {
       })
     }
     limit = Math.max(0.075, limit)
+    this.cameraProbeOrigin.copy(target)
+    this.cameraProbeDirection.copy(dir)
+    this.cameraProbeDistance = this.distance
+    this.cameraProbeLimit = limit
     this.arm = Math.min(limit, MathUtils.damp(this.arm, limit, 6.8, dt))
     out.copy(target).addScaledVector(dir, this.arm)
     return target

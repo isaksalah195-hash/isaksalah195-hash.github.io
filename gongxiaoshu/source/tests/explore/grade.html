@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8" /><title>工小书 · 南门至崇德及北操场高差复核</title>
+<pre id="log"></pre>
+<script type="module">
+  import { loadGame } from '../../src/explore/game.ts'
+
+  const out = document.getElementById('log')
+  function check(ok, msg) {
+    if (!ok) throw Error(msg)
+    out.textContent += '✓ ' + msg + '\n'
+  }
+  try {
+    const game = await loadGame()
+    const { nav: n, data } = game
+    const floor=(x,y)=>n.floor(x,-y)
+    let worst = 0
+    function walk(path, name) {
+      let [x, y] = path[0]
+      if (!n.teleport({ id: 'test', spawn: [x, y], yaw: 0 })) throw Error('bad start ' + name)
+      n.press('KeyW')
+      n.press('ShiftLeft')
+      for (let k = 1; k < path.length; k++) {
+        const [u, v] = path[k]
+        let i = 0
+        for (; i < 4000; i++) {
+          const dx = u - n.position.x,
+            dy = v + n.position.z
+          if (Math.hypot(dx, dy) < 0.34) break
+          n.yaw = Math.atan2(dx, dy)
+          const old = n.position.y
+          n.step()
+          worst = Math.max(worst, Math.abs(old - n.position.y))
+          if (!n.grounded || Math.abs(n.position.y - n.floor(n.position.x, n.position.z, n.position.y + 0.25)) > 0.15)
+            throw Error('lost slope ' + name + ' ' + n.position.toArray())
+        }
+        if (i === 4000) throw Error('blocked ' + name + ' towards ' + [u, v] + ' at ' + n.position.toArray())
+      }
+      n.clear()
+      check(true, name)
+    }
+
+    const probes = [[0,0],[0,150],[0,400],[27,741],[29,840],[30,920],[179,941.5],[-45,870],[-125,870],[55,905]]
+    const h=probes.map(p=>+floor(...p).toFixed(2))
+    check(h.slice(1,7).every((v,i)=>v>h[i]), 'south to CD10B (m) '+h)
+    check(Math.abs(h[7]-h[8])<.12 && Math.abs(h[9]-h[7]-20)<.15,'S02 and west approx 20 m below east')
+    const upper=[[27,741],[30.82,947.76],[81.79,945.86],[179,941.5]]
+    for (const [label,points] of [
+      ['upper',upper],
+      ['field',[[27,741],[-104,744],[-104,800],[-45,800],[-45,870],[-120,870]]],
+      ['east',[[83,738],[87.74,847.9],[79,865.7],[81.79,945.86]]],
+      ['axis',[[4.35,-24],[4.35,16],[-1,45],[2.5,150],[4,240],[-10,260],[-15,271],[-1,296],[5.34,410],[46,410],[46,467],[51.7,467],[51.7,497],[73.64,495.93],[82.95,738],...upper]],
+    ]){
+      for(const [i,q] of [points,points.slice().reverse()].entries()){
+        try {walk(q,label+i)} catch(e){n.clear();out.textContent+='FAIL '+e.message+'\n'}
+      }
+    }
+    check(n.teleport({id:'test',spawn:[27,885],yaw:-Math.PI/2}),'upper rail approach')
+    n.press('KeyW'); n.press('ShiftLeft')
+    for(let i=0;i<150;i++)n.step()
+    n.clear()
+    check(n.position.x>20 && n.position.x<21,'east rail blocks downhill sprint')
+    check(worst<.14,'max vertical travel per tick '+worst.toFixed(4))
+    document.body.dataset.done = out.textContent.includes('FAIL')?'failed':'passed'
+  } catch (e) {
+    out.textContent += 'FAIL ' + e.message
+    document.body.dataset.done = 'failed'
+  }
+</script>
+
+

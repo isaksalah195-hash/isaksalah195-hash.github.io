@@ -113,6 +113,39 @@ ref = raw(0, 0)
 assert 400 < ref < 1200, ref
 
 
+def north_terraces(x, y, z):
+    """User-confirmed relative levels. All terrace boundaries and grades [参考估算]."""
+    if y <= 608:
+        return z
+    # Lower approach from the west courts; keep S03, S02 and their link level.
+    low = 16.
+    # Keep R01 and the west courts on their old level, taper in the clear
+    # triangular space between the two oblique outlines S04 and S03.
+    west = smooth((y-752+min(0,(x+288)*.85))/16) * (1-smooth((x+256)/24))
+    approach = smooth((y-720)/48) * (1-smooth((x+132)/24))
+    z = mix(z, low, max(west, approach) * smooth((x+412)/48))
+    if y <= 732:
+        return z
+    # Two athletic benches and a gently climbing longitudinal access road.
+    # Leave the old gym, park and S01 intact. R04 has its own flat landing.
+    r04 = 22. - 6.*smooth((y-780)/16)
+    west_pad = mix(low, r04, smooth((x+144)/40))
+    # The road rises from the park junction to the CD10 courtyard.
+    road = 25. + 11.*smooth((y-740)/200)
+    upper = 30. + 6.*smooth((y-852)/16)
+    east = mix(road, upper, smooth((x-28)/8))
+    # A battered face below the road, tapering into the north approach.
+    foot = mix(west_pad, road, smooth((y-948)/100))
+    # R04's eastern relation ring extends to x=17.8 at y=754..775.
+    # Keep both rings on the same level before introducing the cut.
+    cut = mix(smooth((x-20)/4), smooth((x-12)/8), smooth((y-780)/12))
+    top = mix(foot, east, cut)
+    start = mix(732., 736., smooth((x-12)/8))
+    reach = smooth((y-start)/12)
+    # Keep the west pad continuous right up to the boundary.
+    return mix(z, top, reach * smooth((x+280)/24) * (1-smooth((x-280)/92)))
+
+
 def sample(x, y):
     # Original South-Axis terrain formula preserved verbatim for y <= 430, |x| <= 210
     h = raw(x, y) - ref
@@ -185,7 +218,7 @@ def sample(x, y):
         ramp = 24.6 + 10.6 * max(0,min(1,(y-652)/24))
         hill = mix(hill,ramp,box_mask(x,y,-136,664,4,12,10))
         z = mix(z,hill,mask)
-    return z
+    return north_terraces(x,y,z)
 
 
 # Grid aligned on multiples of 4m so [-256..256, -80..544] vertices match Stage-2 grid 100%!
@@ -367,6 +400,11 @@ def path(coords, half, main=False):
                     stripe(a + (u - x) * 2.2 / L, b + (v - y) * 2.2 / L, a + (u - x) * 3.1 / L, b + (v - y) * 3.1 / L, lane_off - 0.34, lane_off + 0.34, 0.069, MAT_MARK_WHITE)
 
 
+# Adjust only the upper lane's bend by a few metres to clear the bank [参考估算].
+for line in src['roads']:
+    for point in line:
+        if abs(point[0]-21.61)<.1 and abs(point[1]-741.01)<.1:
+            point[0] = 27.
 main = src['roads'][1][2:]
 # Build all campus roads across South, Central, East, West, and North zones!
 for index in (8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23):
@@ -395,7 +433,7 @@ for ty in range(788,852,5):
     stripe(137.65,ty,149.8,ty,-.014,.014,.07,'807E79_stone')
 # Northwest road connecting West Loop (-267, 693) -> S03 Ball Sports Arena & S02 West Stadium
 path([(-250.0, 728.0), (-265.0, 765.0), (-155.0, 842.0), (-102.0, 842.0)], 4.0)
-path([(-98.0, 746.0), (-98.0, 800.0), (22.0, 798.0)], 3.8)
+path([(-104.0, 746.0), (-104.0, 800.0), (7.0, 798.0)], 3.8)
 
 # Building & Dormitory Courtyard Connector Walkways
 for x0, y0, x1, y1 in [
@@ -1774,6 +1812,20 @@ place(
 
 # S02 西操场 (North Athletic Field / Plaza north of R04 双创中心, video 03:20-03:22!)
 s02 = Batch()
+# Stone-faced east bank in 4 m bays. Rail and its blocker follow the same
+# crest. Descend on the west lane past R04 or around the north return.
+for ya in range(780, 1024, 4):
+    yb = ya + 4
+    for xa in (12,16):
+        xb = xa+4
+        corners = [(xa,ya),(xb,ya),(xb,yb),(xa,yb)]
+        s02.push([(x,y,height(x,y)+.065) for x,y in corners],
+                 [(0,1,3),(1,2,3)], '958D81_stone' if (ya//4)%2 else '928A7E_stone')
+    za,zb = height(20,ya),height(20,yb)
+    s02.box((20,ya,za+.6),(.14,.14,1.28), MAT_DARK_METAL)
+    for dz in (.45,1.15):
+        s02.tube([(20,ya,za+dz),(20,yb,zb+dz)],.055,MAT_DARK_METAL,6)
+    solid.box((20,ya+2,(za+zb)/2+.5),(.18,4.02,1.4), MAT_DARK_METAL)
 s02_cx, s02_cy = -45.5, 871.0
 s02_z = height(s02_cx, s02_cy) + 0.06
 s02.prism(records['S02']['poly'][:-1], s02_z - 0.5, s02_z, MAT_PAVER_PATH)
@@ -1787,8 +1839,8 @@ for st_i in range(-5, 6, 2):
     s02.box((s02_cx, s02_cy + 4 + st_i * 8.2, s02_z + 0.08), (61.5, 8.0, 0.03), MAT_TURF_LIGHT, -0.038)
 place(
     s02, 'S02', '体育运动', [-45, 870, round(s02_z + 2.5, 2)],
-    '双创中心以北、北生活区以西的大型运动场地（地图标西操场，2026 招标另称北体育场，现名与铺面状态 [待核实]）。',
-    {'outline': records['S02']['poly'][:-1], 'outlineKind': 'osm_land'},
+    '双创中心以北，用户确认北操场与地图西操场为同一场地。场地及西侧较东侧低约20米 [参考估算]，护坡边界与出入口 [待核实]。',
+    {'name':'北操场（西操场）','note':'北操场为用户确认称呼，西操场为档案地图名。','outline': records['S02']['poly'][:-1], 'outlineKind': 'osm_land'},
 )
 
 # S04 西篮球场 (+ Outdoor Ping-Pong Tables seen in video 03:39-03:41!)
@@ -2096,6 +2148,11 @@ def plant(x, y, kind, size, *, curated=False):
         or (41<x<133 and 343<y<374) or (-25<x<191 and 399<y<426) or (37<x<73 and 806<y<860)
         or math.hypot(x - 126.0, y - 307.0) < 13.5 or math.hypot(x - 46.5, y - 306.0) < 8.5
     )):
+        rng.random()
+        return
+    # Keep trunks and their matching collision disks out of the north access
+    # lane and its armoured bank. Preserve the seeded stream elsewhere.
+    if 736 < y < 954 and 12 < x < 27 + .0185*(y-741) + 5.4:
         rng.random()
         return
     h = height(x, y)

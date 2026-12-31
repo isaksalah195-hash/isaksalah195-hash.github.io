@@ -24,6 +24,7 @@ const files = {
   '/explore/models/campus.glb': 'model/gltf-binary',
   '/explore/models/campus_collision.glb': 'model/gltf-binary',
   '/explore/data/route.json': 'application/json',
+  '/explore/audio/guide.mp3': 'audio/mpeg',
   '/explore/halo.svg': 'image/svg+xml',
   '/draco/draco_decoder.js': 'application/javascript',
   '/draco/draco_wasm_wrapper.js': 'application/javascript',
@@ -35,6 +36,8 @@ for (const f of await fs.readdir('public/explore/surfaces')) {
 const data = {}
 for (const [url, type] of Object.entries(files))
   data[url] = [type, (await fs.readFile('public' + url)).toString('base64')]
+// Fail early on a truncated or header-only export of the 56-second guide.
+if (data['/explore/audio/guide.mp3'][1].length < 100000) throw Error('Incomplete voice guide')
 const css = bundle.output.find((a) => a.fileName.endsWith('.css')).source
 const js = bundle.output.find((a) => a.type === 'chunk').code.replaceAll(/<\/script/gi, '<\\/script')
 const bootstrap = `<style>${css}</style><script>

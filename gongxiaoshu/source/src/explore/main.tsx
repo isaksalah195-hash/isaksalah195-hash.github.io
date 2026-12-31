@@ -58,6 +58,7 @@ import {
 import { music, hasMusic, type MusicState } from './audio'
 import './style.css'
 import './mobile.css'
+import { VoiceGuide } from './VoiceGuide'
 
 function Mark() {
   return (
@@ -648,6 +649,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
       {ready && !studio && panel !== 'tour' && (
         <>
           <div className="hud">
+            <VoiceGuide hidden={menu || !!panel || top} />
             {compact && menu && <button className="dismiss" aria-label="收起菜单" onClick={()=>setMenu(false)} />}
             <header>
               <div className="brand paper">
