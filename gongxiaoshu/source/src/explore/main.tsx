@@ -1210,6 +1210,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
 
 function Splash({ error = '', label = '正在准备工小书与全校三维实景', percent }: { error?: string; label?: string; percent?: number }) {
   const [slow, setSlow] = useState(false)
+  const wechat = /MicroMessenger/i.test(navigator.userAgent)
   useEffect(() => {
     const t = window.setTimeout(() => setSlow(true), 12000)
     return () => window.clearTimeout(t)
@@ -1236,9 +1237,10 @@ function Splash({ error = '', label = '正在准备工小书与全校三维实�
           <a className="liteLink" href={liteURL()}>网络较慢？打开二维轻量版</a>
         </>
       )}
-      {pack && (slow || error) && (
+      {pack && (slow || error || wechat) && (
         <a className="liteLink" href={alternate}>{pack.onlineOnly ? '改用三维主站' : '改用三维备用站'}</a>
       )}
+      {wechat && (slow || error) && <p>如果微信内无法打开，可点右上角菜单，选择在浏览器中打开。</p>}
     </div>
   )
 }

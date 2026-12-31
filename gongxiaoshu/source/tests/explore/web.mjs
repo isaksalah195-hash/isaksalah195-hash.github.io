@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
@@ -49,7 +50,14 @@ for (const site of ['pages']) {
     const hash = digest(bytes)
     const name = 'source/public' + file
     await emit(name,bytes)
-    files[file] = {type,parts:[{file:name + '?v=' + hash.slice(0,16),bytes:bytes.length,hash}]}
+    const part = {file:name + '?v=' + hash.slice(0,16),bytes:bytes.length,hash}
+    if (file.endsWith('/ip_character.glb')) {
+      const zipped = gzipSync(bytes, {level: 9})
+      const gzHash = digest(zipped)
+      await emit(name + '.bin', zipped)
+      part.gzip = {file:name + '.bin?v=' + gzHash.slice(0,16),bytes:zipped.length,hash:gzHash}
+    }
+    files[file] = {type,parts:[part]}
   }
   const version = digest(template.slice(end) + template.slice(0,begin) + JSON.stringify(files) + embedded + sw).slice(0,18)
   const script = embedded + 'globalThis.CAMPUS_PACK=' + JSON.stringify({version,files}) + ';\n'
