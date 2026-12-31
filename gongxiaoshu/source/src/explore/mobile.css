@@ -94,7 +94,7 @@ main .hud > header > nav button {touch-action:pan-x}
 .dialog .dirItem {flex-shrink:0}
 .compact .dirGo {height:38px}
 .compact .stampGrid {max-height:48vh;grid-template-columns:1fr}
-.compact .stampToast {top:calc(74px + var(--top));width:min(92%,375px);padding:11px}
+.compact .stampToast {top:calc(74px + var(--top));width:min(92%,375px);padding:11px;pointer-events:none}
 .compact .studioTitle,.compact .views {top:calc(12px + var(--top))}
 .compact .studioBar {bottom:calc(18px + var(--foot));max-width:100%}
 .compact .moves {max-width:95vw;overflow:auto;pointer-events:auto;gap:1px}
