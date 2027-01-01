@@ -11,10 +11,10 @@ export function nextScale(level: number, fps: number, fastWindows: number) {
 }
 export function renderRatio(mode: Quality, level: number, width: number, height: number, device: number) {
   if (mode === 'photo') return Math.min(device, 1.6)
-  const target = mode === 'fast' ? 328000 : [395000, 645000, 930000, 1480000][level]
+  const target = mode === 'fast' ? 364000 : [390000, 680000, 1150000, 2150000][level]
   return Math.max(
     0.48,
-    Math.min(device, mode === 'fast' ? 0.88 : 1.35, Math.sqrt(target / Math.max(1, width * height))),
+    Math.min(device, mode === 'fast' ? 1.04 : 1.68, Math.sqrt(target / Math.max(1, width * height))),
   )
 }
 
@@ -136,7 +136,7 @@ export type Detail = {
 
 export function updateDetail(detail: Detail, camera: T.Camera, quality: Quality, overview: boolean) {
   const distance = detail.center.distanceTo(camera.position) - detail.radius
-  const threshold = quality === 'photo' ? 420 : quality === 'fast' ? 57 : 85
+  const threshold = quality === 'photo' ? 420 : quality === 'fast' ? 43 : 83
   const distant = distance > threshold + (detail.distant ? -12 : 12)
   if (detail.distant !== distant) {
     detail.distant = distant
@@ -144,7 +144,7 @@ export function updateDetail(detail: Detail, camera: T.Camera, quality: Quality,
     for (const mesh of detail.far) mesh.visible = distant
   }
   if (distant) {
-    const simple = distance > (quality === 'photo' ? 780 : 222)
+    const simple = distance > (quality === 'photo' ? 780 : quality === 'fast' ? 142 : 222)
     for (const mesh of detail.far)
       mesh.geometry.setDrawRange(0, simple ? mesh.userData.silhouette : Infinity)
   }

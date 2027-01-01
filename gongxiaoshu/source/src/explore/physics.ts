@@ -161,6 +161,8 @@ export class Navigator {
     this.yaw = route.yaw
     this.face = -this.yaw
     this.pitch = route.id === 'L03' ? -0.025 :
+      route.id === 'F03' || route.id === 'F05' || route.id === 'H08' ? -0.118 :
+      route.id.startsWith('S02') ? -0.047 :
       route.id === 'Q02' ? -0.153 : route.id === 'F01' ? -0.082 :
       route.id === 'H01' ? -0.123 : route.id === 'H02' ? -0.04 :
       route.id === 'F01-LIFT' ? -0.12 : 0.085

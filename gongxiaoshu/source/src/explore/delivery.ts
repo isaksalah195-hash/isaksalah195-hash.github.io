@@ -91,6 +91,8 @@ export async function prepareWeb(report: (label: string, pct: number) => void) {
     : Promise.resolve(null)
   const files = Object.entries(pack.files)
   const queue = files.flatMap(([key, item]) => item.parts.map((part, i) => ({key, part, i})))
+  // Start the large campus model alongside smaller parallel downloads.
+  queue.sort((a, b) => b.part.bytes - a.part.bytes)
   const compressed = typeof DecompressionStream !== 'undefined' && typeof Blob.prototype.stream === 'function'
   const total = queue.reduce((n, t) => n + (compressed && t.part.gzip ? t.part.gzip.bytes : t.part.bytes), 0)
   const loaded = new Map<string, number>()
@@ -100,12 +102,13 @@ export async function prepareWeb(report: (label: string, pct: number) => void) {
   const run = async () => {
     while (queue.length && !stopped) {
       const { key, part, i } = queue.shift()!
-      const source = compressed && part.gzip ? part.gzip : part
+      let source = compressed && part.gzip ? part.gzip : part
       const url = new URL(source.file, root).href
+      const budget = source.bytes
       const cacheKey = new URL('_local/' + part.hash, root).href
       const paint = (n: number, title = '准备校园资源') => {
         if (stopped) return
-        loaded.set(url, n)
+        loaded.set(url, Math.round(n * budget / source.bytes))
         const pct = Math.floor(100 * [...loaded.values()].reduce((a, b) => a + b, 0) / total)
         if (last !== title + pct) report(title, pct)
         last = title + pct
@@ -121,7 +124,7 @@ export async function prepareWeb(report: (label: string, pct: number) => void) {
         const partial = { data: new Blob() }
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            blob = await download(url, source, paint, partial)
+            blob = await download(new URL(source.file, root).href, source, paint, partial)
             if (source !== part) {
               const decompressed = blob.stream().pipeThrough(new DecompressionStream('gzip'))
               blob = await new Response(decompressed).blob()
@@ -133,6 +136,9 @@ export async function prepareWeb(report: (label: string, pct: number) => void) {
               stopped = true
               throw Error('部分校园资源未能下载，请检查网络后重试。也可以先玩二维版。')
             }
+            // Some in-app browsers expose gzip streams but fail on first use.
+            // Discard compressed chunks before retrying as a native glTF.
+            if (source !== part && !partial.data.size) source = part
             paint(partial.data.size, '连接中断，正在重试 ' + (attempt + 1) + '/2')
             await pause(600 * (attempt + 1))
           }

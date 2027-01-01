@@ -445,7 +445,7 @@ function Atmosphere({
     if (touring) {
       target.position.copy(game.tour.aim)
     } else if (overhead) {
-      target.position.set(fullAerial ? 10 : -18, 16, fullAerial ? -490 : -210)
+      target.position.set(fullAerial ? 10 : -18, fullAerial ? 35 : 23, fullAerial ? -490 : -210)
     } else {
       target.position.copy(p)
     }
@@ -561,11 +561,11 @@ function Atmosphere({
       {/* Key Campus Night Landmark Illumination (zero shadow overhead, crisp night warmth) */}
       {!studio && index > 0 && (
         <>
-          <pointLight ref={flameLight} position={[0, 18.5, -270]} color="#ff8f3a" distance={75} decay={1.6} intensity={58} />
+          <pointLight ref={flameLight} position={[0, game.place('L01')!.anchor[2] - 4.5, -270]} color="#ff8f3a" distance={75} decay={1.6} intensity={58} />
           <pointLight position={[-3.4, 8.5, 2]} color="#ffd588" distance={58} decay={1.6} intensity={index === 2 ? 42 : 16} />
-          <pointLight position={[-106, 22, -335]} color="#ffdf9e" distance={85} decay={1.5} intensity={index === 2 ? 48 : 18} />
-          <pointLight position={[22, 36, -530]} color="#ffe2a8" distance={80} decay={1.5} intensity={index === 2 ? 44 : 16} />
-          <pointLight position={[143, 34, -808]} color="#ffd585" distance={82} decay={1.5} intensity={index === 2 ? 52 : 20} />
+          <pointLight position={[-106, 36, -335]} color="#ffdf9e" distance={85} decay={1.5} intensity={index === 2 ? 48 : 18} />
+          <pointLight position={[22, 56, -530]} color="#ffe2a8" distance={80} decay={1.5} intensity={index === 2 ? 44 : 16} />
+          <pointLight position={[143, 54, -808]} color="#ffd585" distance={82} decay={1.5} intensity={index === 2 ? 52 : 20} />
           <pointLight ref={playerNightLight} color="#ffdfb0" distance={28} decay={1.8} intensity={18} />
         </>
       )}
@@ -687,9 +687,9 @@ export default function World({
       cam.updateProjectionMatrix()
     }
     game.step(cam, delta)
-    windUniform.value += Math.min(delta, 0.05)
+    if (!studio) windUniform.value = (windUniform.value + Math.min(delta, 0.05)) % 6283.1853
     gl.toneMapping = T.ACESFilmicToneMapping
-    gl.toneMappingExposure = day[studio ? 0 : index].exposure
+    gl.toneMappingExposure = studio ? day[0].exposure * 0.78 : day[index].exposure
     const stats = clock.current
     const now = performance.now()
     if (!stats.last || document.hidden || delta > 1) {

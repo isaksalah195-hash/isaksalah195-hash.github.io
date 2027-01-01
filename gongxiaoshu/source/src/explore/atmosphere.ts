@@ -105,7 +105,7 @@ export function buildCampusAtmosphere(game: Game): CampusAtmosphereHandle {
     for (const fy of [-64, 64]) {
       const wx = s01Cx + fx * ca1 - fy * sa1
       const wy = s01Cy + fx * sa1 + fy * ca1
-      floodPos.push(wx, 21.8 + 21.9, -wy)
+      floodPos.push(wx, game.nav.floor(s01Cx, -s01Cy) + 21.8, -wy)
     }
   }
   const floodGeo = new T.BufferGeometry()
@@ -174,19 +174,19 @@ export function buildCampusAtmosphere(game: Game): CampusAtmosphereHandle {
   const petalCount = 260
   const petalOrigins = new Float32Array(petalCount * 3)
   const petalSeeds = new Float32Array(petalCount * 3)
-  const petalCenters: [number, number, number, number][] = [
-    [34, 275, 16, 48],
-    [-115, 316, 18, 42],
-    [-128, 682, 34, 72],
-    [141, 956, 30, 52], // C-shaped CD10 sakura courtyard!
-    [118, 825, 30, 54],
+  const petalCenters: [number, number, number][] = [
+    [34, 275, 48],
+    [-115, 316, 42],
+    [-128, 682, 72],
+    [141, 956, 52], // C-shaped CD10 sakura courtyard!
+    [118, 825, 54],
   ]
   for (let i = 0; i < petalCount; i++) {
-    const [cx, cy, cz, rad] = petalCenters[i % petalCenters.length]
+    const [cx, cy, rad] = petalCenters[i % petalCenters.length]
     const ang = (i * 2.39996) % (Math.PI * 2)
     const dist = Math.sqrt(((i * 37) % 100) / 100) * rad
     petalOrigins[i * 3] = cx + Math.cos(ang) * dist
-    petalOrigins[i * 3 + 1] = cz + ((i * 19) % 12)
+    petalOrigins[i * 3 + 1] = game.nav.floor(petalOrigins[i * 3], -(cy + Math.sin(ang) * dist)) + 4.8
     petalOrigins[i * 3 + 2] = -(cy + Math.sin(ang) * dist)
     petalSeeds[i * 3] = (i * 0.73) % 6.28
     petalSeeds[i * 3 + 1] = 0.55 + ((i * 13) % 10) * 0.08

@@ -396,8 +396,8 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
   const [panel, setPanel] = useState<Panel>('')
   const [selected, setSelected] = useState('G01')
   const [light, setLight] = useState(0)
-  const [mode, setMode] = useState<Quality>(() => matchMedia('(pointer: coarse)').matches ? 'fast' : 'auto')
-  const [level, setLevel] = useState(1)
+  const [mode, setMode] = useState<Quality>('auto')
+  const [level, setLevel] = useState(() => matchMedia('(pointer: coarse)').matches ? 0 : 1)
   const [size, setSize] = useState([innerWidth, innerHeight])
   const counter = useRef<HTMLSpanElement>(null)
   const fastWindows = useRef(0)
@@ -410,9 +410,9 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
     (fps: number) => {
       if (counter.current) counter.current.textContent = Math.round(fps) + ' FPS'
       if (mode !== 'auto' || (game.panel && game.panel !== 'tour')) return
-      const streak = (fastWindows.current = fps >= 62 ? fastWindows.current + 1 : 0)
-      setLevel((l) => nextScale(l, fps, streak >= 7 ? 4 : 0))
-      if (streak >= 7) fastWindows.current = 0
+      const streak = (fastWindows.current = fps >= 58 ? fastWindows.current + 1 : 0)
+      setLevel((l) => nextScale(l, fps, streak >= 5 ? 4 : 0))
+      if (streak >= 5) fastWindows.current = 0
     },
     [mode, game],
   )
@@ -591,7 +591,10 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
   })
 
   const top = game.overhead
-  const dpr = renderRatio(mode, level, size[0], size[1], devicePixelRatio)
+  // The studio renders just the mascot. Use a sharp preview even during recovery.
+  const dpr = studio && mode !== 'fast'
+    ? Math.min(1.6, Math.max(1, devicePixelRatio), Math.sqrt(2600000 / Math.max(1, size[0] * size[1])))
+    : renderRatio(mode, level, size[0], size[1], devicePixelRatio)
   const pointer = !!hover
   // React's DOM overlay can update several times a second without reconfiguring WebGL.
   const viewport = useMemo(
@@ -611,7 +614,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
         <World
           game={game}
           index={light}
-          mode={mode}
+          mode={mode === 'auto' && level === 0 && !studio && !top && panel !== 'tour' ? 'fast' : mode}
           collectedStamps={collectedStamps}
           stampGuide={stampGuide}
           onCollectStamp={onCollectStamp}
@@ -620,7 +623,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
         />
       </Canvas>
     ),
-    [game, light, mode, collectedStamps, stampGuide, onCollectStamp, onFps, loaded, dpr, pointer, top, panel],
+    [game, light, mode, collectedStamps, stampGuide, onCollectStamp, onFps, loaded, dpr, pointer, top, panel, level, studio],
   )
   return (
     <main

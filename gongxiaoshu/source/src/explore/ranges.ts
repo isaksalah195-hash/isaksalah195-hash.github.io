@@ -21,8 +21,8 @@ export class ViewRanges {
     const district = group === 'District',
       outer = group === 'Backdrop'
     if (!['Lawn', 'Avenue', 'Backdrop', 'Streetlights', 'District'].includes(group)) return
-    const cell = outer || district ? 470 : group === 'Lawn' ? 110 : 85
-    const limit = outer || district ? 1930 : group === 'Lawn' ? 1450 : group === 'Avenue' ? 510 : 195
+    const cell = outer || district ? 295 : group === 'Lawn' ? 89 : 62
+    const limit = outer || district ? 1450 : group === 'Lawn' ? 1310 : group === 'Avenue' ? 440 : 166
     const positions = g.attributes.position
     const map = new Map<number, { box: T.Box3; indices: number[] }>()
     const p = new T.Vector3()

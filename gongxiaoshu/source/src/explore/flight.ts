@@ -40,6 +40,13 @@ export const stops: Stop[] = [
     drift: [-38, 10, -8],
   },
   {
+    title: '梦清苑与学汇苑',
+    note: '沿两层的梦清苑向北是尚能 1 号公寓。路东的学汇苑从西门进入，小二楼在二层。楼体边界 [参考估算]。',
+    eye: [-194, 429, 63],
+    look: [-133, 512, 45],
+    drift: [54, 16, 14],
+  },
+  {
     title: '尚能公寓',
     note: '白色外墙、红色细腰线与山墙钢梯。逐栋轮廓 [待核实]。',
     eye: [-114, 467, 63],
@@ -54,11 +61,18 @@ export const stops: Stop[] = [
     drift: [-87, 46, -2],
   },
   {
-    title: '双创中心与西操场',
+    title: '双创中心与北操场',
     note: '大学生双创中心位于地质文化园和西操场之间，分翼归属 [待核实]。',
     eye: [-147, 682, 83],
     look: [-64, 793, 35],
     drift: [85, 10, 9],
+  },
+  {
+    title: '北操场看台',
+    note: '跑道两侧都是看台，东侧是五峰主席台。场地与东侧约 20 米的高差为 [参考估算]。',
+    eye: [-94, 822, 66],
+    look: [-26, 878, 40],
+    drift: [13, 53, -12],
   },
   {
     title: '崇德公寓',
@@ -108,7 +122,14 @@ const hold = 6.8,
   transit = 4.8
 const cycle = hold + transit
 const world = ([x, n, h]: XYZ) => new Vector3(x, h, -n)
-const keys = stops.map((s) => ({ eye: world(s.eye), look: world(s.look), drift: world(s.drift) }))
+// Apply the diorama's extra rise to the legacy shot coordinates only.
+const keys = stops.map((s, i) => {
+  const delta = i === 0 || s.title === '梦清苑与学汇苑' || s.title === '北操场看台' ? 0 : i < 3 ? 14 : 20
+  const eye = world(s.eye), look = world(s.look)
+  eye.y += delta
+  look.y += delta
+  return { eye, look, drift: world(s.drift) }
+})
 
 export class Flight {
   at = 0

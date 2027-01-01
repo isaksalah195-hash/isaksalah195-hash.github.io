@@ -252,7 +252,9 @@ export class Game {
           this.windows.push(mat)
         }
         this.ambient(mat)
-        mat.side = T.DoubleSide
+        // Paved and lawn triangles are consistently wound upward. Backface
+        // rejection here saves fragments looking up the stronger slope.
+        mat.side = root.name === 'Lawn' ? T.FrontSide : T.DoubleSide
         m.receiveShadow = root.name !== 'Backdrop'
         m.castShadow = !['Lawn', 'Avenue', 'Backdrop', 'L03'].includes(root.name)
         if (root.name === 'Avenue' || root.name === 'L03') {
@@ -283,7 +285,7 @@ export class Game {
       if (
         site &&
         near?.length &&
-        ((site.outline && site.outlineKind !== 'osm_land') || /^(G0[123]|R03)$/.test(site.id))
+        ((site.outline && site.outlineKind !== 'osm_land') || /^(G0[123]|R03|S0[12])$/.test(site.id))
       ) {
         const far = farBuilding(near, this.materials.windowNightEmissive)
         if (!far.length) continue
@@ -625,7 +627,7 @@ export class Game {
       this.animate(nav.anim, dt)
       if (this.overhead) {
         const cx = this.overheadMode === 'south' ? -16 : 6
-        const cy = this.overheadMode === 'south' ? 10 : 18
+        const cy = this.overheadMode === 'south' ? 21 : 37
         const cz = this.overheadMode === 'south' ? -185 : -408
         const dist =
           this.overheadDist *

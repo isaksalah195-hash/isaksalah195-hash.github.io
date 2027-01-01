@@ -103,7 +103,7 @@ function verge(data: Atlas, result: T.Group, floor: (x: number, z: number) => nu
       const u = x + Math.sin(a) * r,
         y = n + Math.cos(a) * r
       if (paths.some((test) => test(u, y))) continue
-      const key = [Math.floor(u / 48), Math.floor(y / 48)].join('/')
+      const key = [Math.floor(u / 26), Math.floor(y / 26)].join('/')
       let bucket = buckets.get(key)
       if (!bucket) {
         bucket = []
@@ -546,7 +546,12 @@ function makeFoliageMaterial(tex: T.Texture, swayAmp: number, translucency: numb
         #endif
         float hMask = clamp((position.y - 0.28) * 1.45, 0.0, 1.0);
         float phase = uTime * 1.55 + instOrigin.x * 0.17 + instOrigin.z * 0.13;
-        float gust = sin(phase) * 0.65 + sin(phase * 2.13 + position.x * 3.1) * 0.35;
+        // Coherent branches at a distance, flutter at the tips close to the camera.
+        float gust = sin(phase) * 0.73 + sin(phase * 2.13 + position.x * 3.1) * 0.36;
+        float tip = hMask * smoothstep(0.08, 0.46, length(position.xz));
+        float ripple = sin(phase * 4.4 + dot(position, vec3(14.,8.,-13.))) * tip;
+        transformed.y += ripple * ${(swayAmp * 0.27).toFixed(4)};
+        gust += ripple * 0.34;
         transformed.x += gust * hMask * ${swayAmp.toFixed(4)};
         transformed.z += cos(phase * 0.87 + position.z * 2.4) * hMask * ${(swayAmp * 0.75).toFixed(4)};`,
       )
@@ -579,8 +584,8 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
   const whitewashedTrunkMat = trunk(surfaces, true)
   const naturalTrunkMat = trunk(surfaces, false)
   const grassDetail = verge(data, result, floor)
-  const broadleafMat = makeFoliageMaterial(makeBotanicalSprayTexture('broadleaf'), 0.024, 0.85)
-  const willowMat = makeFoliageMaterial(makeBotanicalSprayTexture('willow'), 0.042, 1.05)
+  const broadleafMat = makeFoliageMaterial(makeBotanicalSprayTexture('broadleaf'), 0.030, 0.85)
+  const willowMat = makeFoliageMaterial(makeBotanicalSprayTexture('willow'), 0.052, 1.05)
   const blossomMat = makeFoliageMaterial(makeBotanicalSprayTexture('blossom'), 0.022, 1.15)
   const coniferMat = makeFoliageMaterial(makeBotanicalSprayTexture('conifer'), 0.012, 0.4)
   const shrubMat = makeFoliageMaterial(makeBotanicalSprayTexture('shrub'), 0.009, 0.65)
@@ -769,7 +774,7 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
     result.add(near, far)
     for (const m of [near, far]) {
       m.frustumCulled = false
-      m.castShadow = true
+      m.castShadow = m === near
       m.receiveShadow = m === near && (geo === trunkGeo || geo === shrubGeo)
       m.instanceMatrix.setUsage(T.DynamicDrawUsage)
       m.setColorAt(0, colors[0])
@@ -781,7 +786,10 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
       for (let i = 0; i < trs.length; i++) {
         const dist = points[i].distanceToSquared(eye)
         const r = range + (state[i] === 1 ? 6 : -4)
-        const level = dist < r * r ? 1 : geo === cypress || (geo === shrubGeo && dist > range * range * 6) ? 0 : 2
+        // Retain distant silhouettes on flyovers. Omit tiny crowns beyond the ground fog.
+        const limit = range < 40 ? 325 : 480
+        const invisible = range < 100 && eye.y < 88 && dist > (limit + (state[i] === 2 ? 18 : 0)) ** 2
+        const level = dist < r * r ? 1 : invisible || geo === cypress || (geo === shrubGeo && dist > range * range * 6) ? 0 : 2
         if (level !== state[i]) {
           changed = true
           state[i] = level
@@ -807,7 +815,7 @@ export function garden(data: Atlas, surfaces: SurfaceMaps, floor: (x: number, z:
   let lastMode = ''
   result.userData.detail = (eye: T.Vector3, mode: string) => {
     if (previous.distanceToSquared(eye) < 9 && lastMode === mode) return
-    const range = mode === 'photo' ? 132 : mode === 'fast' ? 32 : 51
+    const range = mode === 'photo' ? 132 : mode === 'fast' ? 30 : 47
     previous.copy(eye)
     lastMode = mode
     grassDetail(eye, mode === 'photo' ? 48 : mode === 'fast' ? 6 : 20)

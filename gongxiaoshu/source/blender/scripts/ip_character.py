@@ -139,15 +139,15 @@ def gear_crown_arc(r_base, r_inner, z0, y, depth, c_main, c_rim, step_ang, tooth
 # ===========================================================================
 mesh.bone = 'Head'
 
-HEAD_CY = 0.074
+HEAD_CY = 0.096
 HEAD_CZ = 0.978
 
 
 def head_radii(v_ang):
     s = sin(v_ang)
     cheek = math.exp(-((v_ang + 0.30) / 0.45) ** 2)
-    rx = 0.288 + 0.022 * cheek - 0.015 * max(0.0, s)
-    ry = 0.236 + 0.016 * cheek - 0.010 * max(0.0, s)
+    rx = 0.282 + 0.012 * cheek - .039 * max(0., -s)**1.35 - 0.015 * max(0.0, s)
+    ry = 0.214 + 0.012 * cheek - 0.010 * max(0.0, s)
     rz = 0.222 if s < 0 else 0.240
     return rx, ry, rz
 
@@ -198,11 +198,45 @@ for s in (-1, 1):
         z_pivot=0.96,
     )
 
-# Single seamless royal-blue rear hair helmet dome (eliminates dual-sphere Z-fighting!)
-egg((0, -0.056, 1.064), (0.348, 0.304, 0.312), blue, 38, 24, 0.95)
-# Horizontal sky-blue rear visor bar framed cleanly in deep blue (back view!)
-egg((0, -0.352, 1.012), (0.154, 0.028, 0.054), deep, 22, 10, 0.50)
-egg((0, -0.360, 1.012), (0.140, 0.026, 0.044), sky, 22, 10, 0.50)
+# Swept shell. Each section controls the flattened nape and bevels independently.
+# The open-book silhouette spans the rear instead of a single horizontal slot.
+sections = [
+    (.805,.088,.064),(.825,.185,.122),(.879,.267,.195),
+    (.953,.317,.231),(1.035,.329,.244),(1.143,.326,.238),
+    (1.224,.294,.203),(1.309,.223,.145),(1.367,.119,.079),(1.378,.045,.034)]
+def shell_ring(z,rx,ry):
+    return [(rx*signed(cos(t*pi/20),.81),-.052+ry*signed(sin(t*pi/20),.81),z) for t in range(40)]
+mesh.loft([shell_ring(*r) for r in sections],blue,True)
+
+def rear_y(x,z):
+    for (a,w,h),(b,u,v) in zip(sections,sections[1:]):
+        if z<=b:
+            t=(z-a)/(b-a)
+            return -.052-(h+(v-h)*t)*max(.025,1-(abs(x)/(w+(u-w)*t))**(2/.81))**(.81/2)
+    return -.09
+
+def blade(side,points,thickness,c,offset):
+    vs=[]
+    for x,z,w in points:
+        for dz,depth in ((0,0),(w,0),(w,thickness),(0,thickness)):
+            vs.append((x*side,rear_y(x,z+dz)-offset-depth,z+dz))
+    fs=[(0,3,2,1)]
+    for k in range(0,len(vs)-4,4):
+        for j in range(4):
+            l=k+(j+1)%4
+            fs.append((k+j,l,l+4,k+j+4))
+    fs.append(tuple(range(len(vs)-4,len(vs))))
+    mesh.push(vs,fs,c)
+for s in (-1,1):
+    blade(s,[(0,.885,.13),(.08,.904,.127),(.172,.928,.121),(.237,.969,.101),(.285,1.024,.089),(.302,1.123,.003)],.010,deep,.001)
+    blade(s,[(0,.932,.042),(.06,.962,.039),(.132,.978,.037),(.208,1.005,.028),(.257,1.059,.003)],.01,wing_mid,.014)
+    blade(s,[(0,.998,.028),(.052,1.036,.031),(.119,1.063,.033),(.168,1.068,.032),(.222,1.095,.002)],.009,ice,.010)
+    blade(s,[(0,1.012,.018),(.044,1.071,.037),(.089,1.098,.027),(.158,1.125,.003)],.009,wing_light,.009)
+    blade(s,[(.088,1.319,.004),(.159,1.240,.023),(.215,1.19,.022),(.256,1.16,.016),(.294,1.148,.005)],.006,sky,.003)
+    # Articulated side guards and swept ice fins against the darker head shell.
+    for h,c,r in [(.082,navy,.018),(.070,sky,.023),(.054,deep,.028),(.034,ice,.032)]:
+        egg((s*(.302+r),-.016,.985),(.020,h,h),c,16,10)
+egg((0,-.318,.988),(.023,.014,.024),spark,10,6,.72)
 
 # Top 5-Tooth Sky-Blue Mechanical Gear Crown (gracefully curved & slightly swept back!)
 gear_crown_arc(
@@ -302,8 +336,8 @@ for s in (-1, 1):
     add_plump_wing_plume(
         s,
         p0=(0.245, 0.015, 1.055),
-        p1=(0.415, -0.045, 1.195),
-        p2=(0.468, -0.175, 1.355),
+        p1=(0.403, -0.088, 1.198),
+        p2=(0.434, -0.180, 1.395),
         rad_x=0.068,
         rad_y=0.088,
         rad_z=0.062,
@@ -313,8 +347,8 @@ for s in (-1, 1):
     add_plump_wing_plume(
         s,
         p0=(0.262, 0.045, 0.995),
-        p1=(0.435, -0.025, 1.115),
-        p2=(0.495, -0.165, 1.245),
+        p1=(0.404, -0.078, 1.105),
+        p2=(0.461, -0.182, 1.263),
         rad_x=0.065,
         rad_y=0.084,
         rad_z=0.058,
@@ -324,8 +358,8 @@ for s in (-1, 1):
     add_plump_wing_plume(
         s,
         p0=(0.272, 0.065, 0.945),
-        p1=(0.425, 0.005, 1.032),
-        p2=(0.472, -0.135, 1.135),
+        p1=(0.392, -0.078, 1.022),
+        p2=(0.433, -0.155, 1.137),
         rad_x=0.058,
         rad_y=0.076,
         rad_z=0.052,
@@ -388,7 +422,7 @@ for s in (-1, 1):
     bx = 0.194 * s
     bz = 0.866
     first_b = len(mesh.v)
-    egg((bx, 0.0, bz), (0.045, 0.0028, 0.020), blush, 18, 8)
+    egg((bx, 0.0, bz), (0.031, 0.0025, 0.010), blush, 18, 8)
     for j in range(first_b, len(mesh.v)):
         xx, yy, zz = mesh.v[j]
         mesh.v[j] = (xx, face_y(xx, zz) + 0.0032 + yy, zz)
@@ -399,7 +433,7 @@ for s in (-1, 1):
     for k in range(8):
         u_b = k / 7.0
         px_b = s * (0.088 + u_b * 0.070)
-        pz_b = 1.032 + 0.015 * sin(pi * u_b) - 0.004 * u_b
+        pz_b = 1.020 + 0.009 * sin(pi * u_b) + 0.021 * u_b
         brow_pts.append((px_b, face_y(px_b, pz_b) + 0.010, pz_b))
         brow_rads.append(0.005 + 0.0085 * sin(pi * min(0.92, 0.16 + 0.76 * u_b)))
     tube(brow_pts, brow_rads, navy, 10)
@@ -482,7 +516,10 @@ for s in (-1, 1):
 seal(0.0, 0.144, 0.546, 0.085, 1, white, deep)
 
 # Rounded Royal-Blue Backpack (single smooth outer shell per tier so zero Z-fighting!)
-egg((0, -0.205, 0.552), (0.162, 0.088, 0.144), blue, 28, 16, 0.56)
+egg((0, -0.205, 0.552), (0.162, 0.088, 0.144), deep, 24, 12, 0.42)
+for side in (-1,1):
+    tube([(side*x,y,z) for x,y,z in [(.137,-.253,.46),(.137,-.264,.585),(.119,-.263,.647),(.082,-.261,.667),(.0,-.259,.669)]],.0065,wing_light,7)
+    egg((side*.133,-.271,.577),(.008,.008,.021),ice,8,6,.45)
 egg((0, -0.282, 0.534), (0.118, 0.034, 0.100), deep, 24, 12, 0.54)
 egg((0, -0.292, 0.536), (0.112, 0.028, 0.094), blue, 24, 12, 0.54)
 seal(0.0, -0.321, 0.538, 0.074, -1, blue, white)
@@ -560,6 +597,11 @@ for s in (-1, 1):
 # ===========================================================================
 # 5. ARMATURE RIG & 6 EXPRESSIVE ANIMATION CLIPS
 # ===========================================================================
+# Taper head and temple accessories together, including the blink group.
+for bone in ('Head','Blink'):
+    for i in mesh.groups[bone]:
+        x,y,z=mesh.v[i]
+        mesh.v[i]=(x*.931,y*.92,z)
 body = mesh.finish('GongXiaoShu')
 arm = bpy.data.armatures.new('Humanoid')
 rig = add_obj('IP_Rig', arm)

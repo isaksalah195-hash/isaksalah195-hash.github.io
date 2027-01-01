@@ -2,7 +2,7 @@
 OSM footprints, Terrarium elevation tiles, V0.3/V0.4 spatial archive records, and reference video details.
 
 Strictly preserves:
-- South-axis terrain & collision coordinates (so all existing G01 -> L01 -> L03 physics tests pass 100%)
+- South-axis plan coordinates. Vertical exaggeration in scenic_rise is artistic [参考估算].
 - User-confirmed names & locations: Q01=致学楼, Q02=思贤楼, R04=大学生双创中心 (between L02 & S02),
   H08=小二楼 (2nd floor of F05 学汇苑餐厅, co-located without duplicating building), H16=体育馆一层
 - Overlap candidates (H10->B03, H12->B07, H13->B06, H14->B02, S07->S01) & unlocated gap items
@@ -146,6 +146,16 @@ def north_terraces(x, y, z):
     return mix(z, top, reach * smooth((x+280)/24) * (1-smooth((x-280)/92)))
 
 
+PLAZA_RISE=14.
+def scenic_rise(x,y):
+    # Extra relief [参考估算]. Keep the forecourt, major plazas, sports terraces
+    # and east/west height difference intact. Fade into the sampled outskirts.
+    a=8*smooth((y-36)/104)+6*smooth((y-148)/96)
+    early=smooth((y-288)/112)
+    late=smooth((y-420)/44)
+    b=6*mix(late,early,smooth((x+65)/47))
+    return (a+b)*smooth((x+440)/90)*(1-smooth((x-310)/178))
+
 def sample(x, y):
     # Original South-Axis terrain formula preserved verbatim for y <= 430, |x| <= 210
     h = raw(x, y) - ref
@@ -218,7 +228,11 @@ def sample(x, y):
         ramp = 24.6 + 10.6 * max(0,min(1,(y-652)/24))
         hill = mix(hill,ramp,box_mask(x,y,-136,664,4,12,10))
         z = mix(z,hill,mask)
-    return north_terraces(x,y,z)
+    # Dining forecourts meet the lower residential lane. Stop the gym bench
+    # east of the restaurant, leaving a planted transition along its rear.
+    z=mix(z,21.2,box_mask(x,y,-74,546,30,24,17))
+    z=mix(z,21.2,box_mask(x,y,-158,478,20,36,22))
+    return north_terraces(x,y,z)+scenic_rise(x,y)
 
 
 # Grid aligned on multiples of 4m so [-256..256, -80..544] vertices match Stage-2 grid 100%!
@@ -449,7 +463,7 @@ for x0, y0, x1, y1 in [
     (84, 826, 96, 826), (107.6,784.8,107.6,789.6), (83, 902, 258, 902), (83, 941.5, 258, 941.5),
     (103, 941.5, 103, 947.2), (179, 941.5, 179, 947.2), (141, 941.5, 141, 973.5),
     # Mid-west Shangneng dormitory & canteen walkways
-    (-262, 542, -113, 542), (-264, 580, -111, 580), (-113, 546, -50, 546),
+    (-262, 542, -113, 542), (-264, 580, -111, 580), (-113, 546, -97, 546), (-159,433,-158.7,460),
     # Forecourt of B04, west side connection to the indoor pool guide.
     (3.5, 514, 3.5, 536.6), (3.5, 519, 42, 519),
 ]:
@@ -751,8 +765,9 @@ for rx in (-122.4, -89.6):
 l.box((-128.5, 329.0, 13.72), (4.2, 2.8, 0.42), MAT_GRANITE_DARK)
 l.egg((-128.5, 329.0, 15.15), (1.85, 1.15, 1.55), '7E8286_stone', 11, 7, 0.85, (0.12, -0.08, 0.25), False)
 l.egg((-127.4, 328.8, 14.75), (1.15, 0.92, 1.12), '70757A_stone', 9, 6, 0.9, (-0.1, 0.15, -0.3), False)
-solid.loft([[(-120, y, 13.35), (-92, y, 13.35), (-92, y, h), (-120, y, h)] for y, h in [(328, 13.42), (334, 15.16), (344, 15.16)]], MAT_GRANITE_DARK)
-place(l, 'L03', '阅读与交流', [-105, 314, 14.3], '图书馆南侧的开敞花岗岩铺装广场。北接带两侧斜坡绿植池的大台阶与景观泰山石，东南连通能源之火路口。')
+l.v=[(x,y,z+PLAZA_RISE) for x,y,z in l.v]
+solid.loft([[(-120, y, 13.35+PLAZA_RISE), (-92, y, 13.35+PLAZA_RISE), (-92, y, h+PLAZA_RISE), (-120, y, h+PLAZA_RISE)] for y, h in [(328, 13.42), (334, 15.16), (344, 15.16)]], MAT_GRANITE_DARK)
+place(l, 'L03', '阅读与交流', [-105, 314, 14.3+PLAZA_RISE], '图书馆南侧的开敞花岗岩铺装广场。北接带两侧斜坡绿植池的大台阶与景观泰山石，东南连通能源之火路口。')
 
 
 # ---------------------------------------------------------------------------
@@ -1050,7 +1065,7 @@ def build_detailed_polygon_building(b, id, poly, levels, color, style, sign_labe
     floors = [height(*p) for p in poly]
     minF, maxF = min(floors), max(floors)
     bottomZ = minF - 1.1
-    base = 15.12 if id == 'B03' else maxF + 0.18
+    base = 15.12+PLAZA_RISE if id == 'B03' else maxF + 0.18
     xs = [p[0] for p in poly]
     ys = [p[1] for p in poly]
     cx = sum(xs) / len(xs)
@@ -1112,7 +1127,9 @@ def build_detailed_polygon_building(b, id, poly, levels, color, style, sign_labe
     valid_edges = [e for e in edge_info if e is not None and e[5] >= 10.0]
     main_ent_idx = None
     if id not in ('B03', 'B04') and style not in ('dorm_north', 'shangneng') and valid_edges:
-        if id == 'B08':
+        if id == 'F05':
+            main_ent_idx = min(valid_edges,key=lambda e:e[7])[0]
+        elif id == 'B08':
             # B08 思齐楼: ONLY the central courtyard south-facing edge (longest south edge, mid_x ~ 89)!
             south_cands = [e for e in valid_edges if e[8] < -0.75 and e[5] > 14.0]
             if south_cands:
@@ -1295,6 +1312,13 @@ def build_detailed_polygon_building(b, id, poly, levels, color, style, sign_labe
         # 4) Canteen / Dining Hall Facade (F01, F03, F04, F05: Video 02:04, 02:08: Cream-Yellow + Crimson Pilasters & Arched Windows!)
         if style == 'canteen':
             count = max(1, round(L / 4.6))
+            if is_main_ent and id in ('F05','F03') and count%2==0:
+                count+=1
+            if id in ('F03','F05'):
+                for k in range(1,levels+1):
+                    trim(.5,base+pitch*k-.14,L,.16,.57,MAT_WHITE_TRIM,.14)
+                trim(.5,top+.16,L+.54,.34,.85,MAT_RED_DEEP,.24)
+                trim(.5,top+.38,L+.64,.08,.93,MAT_GOLD_BUFF,.26)
             run = L / count
             for i in range(count + 1):
                 if i < count:
@@ -1308,11 +1332,16 @@ def build_detailed_polygon_building(b, id, poly, levels, color, style, sign_labe
                         add_grounded_entrance_stairs(b, ex, ey, nx, ny, az, base, min(7.4, run * 1.5), 2.8, start_off=2.3)
                         if sign_label:
                             sx, sy = ex + nx * 2.85, ey + ny * 2.85
-                            b.text(sign_label, sx, sy, base + 4.95, min(8.5, L * 0.42), MAT_LACQUER_RED, -1, 0.03, font, out_az)
+                            b.text(sign_label, sx, sy, base + 5.04, min(7.1, L * 0.42), MAT_LACQUER_RED, -1, 0.03, front_font, out_az)
+                        # Light stone sign backing and slender posts carry the projecting eave.
+                        trim(t,base+5.04,9.4,1.68,.18,MAT_GRANITE_LIGHT,2.72)
+                        for side in (-1,1):
+                            trim(t+side*3.19/L,base+2.04,.32,4.08,.32,MAT_GRANITE_LIGHT,2.53)
                         # If F05 学汇苑餐厅, also add 2nd-floor "小二楼" terrace sign!
                         if id == 'F05':
                             sx2, sy2 = ex + nx * 0.35, ey + ny * 0.35
-                            b.text('二层 · 小二楼', sx2, sy2, base + pitch + 2.85, 4.2, MAT_GOLD, -1, 0.02, font, out_az)
+                            trim(t,base+pitch+2.85,6.4,1.15,.25,MAT_RED_DEEP,.16)
+                            b.text('二层 · 小二楼', sx2, sy2, base + pitch + 2.85, 5.31, MAT_WHITE_TRIM, -1, 0.025, front_font, out_az)
                         continue
                     for j in range(levels):
                         zz = base + (j + 0.52) * pitch
@@ -1832,15 +1861,113 @@ s02.prism(records['S02']['poly'][:-1], s02_z - 0.5, s02_z, MAT_PAVER_PATH)
 # Stepped south embankment stairs facing R04 双创中心 (seen in video 03:22!)
 for st_s in range(6):
     s02.box((s02_cx, 801.0 - st_s * 1.1, s02_z + 0.15 - st_s * 0.12), (88.0, 1.2, 0.28), MAT_GRANITE_DARK)
-# Running track & green field inside S02
-s02.box((s02_cx, s02_cy + 4, s02_z + 0.03), (86.0, 122.0, 0.06), MAT_TRACK_RED, -0.038)
-s02.box((s02_cx, s02_cy + 4, s02_z + 0.06), (62.0, 96.0, 0.06), MAT_TURF_DARK, -0.038)
-for st_i in range(-5, 6, 2):
-    s02.box((s02_cx, s02_cy + 4 + st_i * 8.2, s02_z + 0.08), (61.5, 8.0, 0.03), MAT_TURF_LIGHT, -0.038)
+# S02 | Both banks are stands. The five tensile bays repeat the S01 motif.
+# Bay widths, seat pattern, gate positions and riser counts are illustrative.
+def north_field():
+    cx,cy,z=s02_cx,873.,s02_z
+    def ring(r):
+        return [(cx+r*cos(a), cy+side*29+r*sin(a))
+                for side,start in [(1,0),(-1,pi)]
+                for a in [start+pi*j/44 for j in range(45)]]
+    def ribbon(outer,inner,h,col):
+        n=len(outer)
+        s02.push([(x,y,z+h) for x,y in outer+inner],
+            [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],col)
+    ribbon(ring(40),ring(32.6),.046,MAT_TRACK_RED)
+    for i in range(7):
+        r=32.7+1.19*i
+        ribbon(ring(r+.112),ring(r),.069,MAT_MARK_WHITE)
+    s02.prism(ring(32.65),z+.006,z+.043,MAT_TURF_DARK)
+    for i in range(-5,6,2):
+        s02.box((cx,cy+i*8,z+.048),(48,7.94,.01),MAT_TURF_LIGHT)
+    def mark(x,y,w,d):
+        s02.box((cx+x,cy+y,z+.075),(w,d,.025),MAT_MARK_WHITE)
+    mark(0,0,48,.13)
+    for side in (-1,1):
+        mark(24*side,0,.135,88)
+        mark(0,44*side,48,.14)
+        mark(0,31*side,29,.145)
+        mark(0,39*side,14,.145)
+        mark(side*36.3,27,7.21,.15)
+        for k in (-1,1):
+            mark(k*14.5,side*37.5,.14,13)
+            mark(k*7,side*41.5,.14,5)
+            s02.box((cx+k*3.6,cy+44*side,z+1.26),(.12,.12,2.42),MAT_WHITE_TRIM)
+        s02.box((cx,cy+44*side,z+2.47),(7.31,.13,.13),MAT_WHITE_TRIM)
+    circle=lambda r:[(cx+r*cos(i*pi/26),cy+r*sin(i*pi/26)) for i in range(52)]
+    ribbon(circle(7.3),circle(7.16),.073,MAT_MARK_WHITE)
+    for side in (-1,1):
+        east=side>0
+        front=cx+side*42.8
+        bays=([(812,840),(844,901),(905,933)] if east else
+              [(812,839),(845,867),(873,900),(904,933)])
+        for lo,hi in bays:
+            vip=east and lo==844
+            rows=12 if east else 10
+            run,rise=1.08,.365
+            width=hi-lo
+            mid=(hi+lo)/2
+            rear=front+side*rows*run
+            cap=z+rows*rise
+            # A continuous walking slope below the treads and open gaps between bays.
+            ground.push([(front,lo,z),(rear,lo,cap),(rear,hi,cap),(front,hi,z)],
+                        [(0,1,2),(0,2,3)],'888888')
+            for y in (lo,hi):
+                # Solid cheek walls prevent slipping sideways beneath the sloped seating.
+                solid.loft([[(x,y-.12,z-.28),(x,y+.12,z-.28),(x,y+.12,t+.56),(x,y-.12,t+.56)]
+                         for x,t in [(front,z),(rear,cap)]],MAT_GRANITE_DARK)
+                s02.tube([(front,y,z+.82),(rear,y,cap+.82)],.055,MAT_MULLION,6)
+            for row in range(rows):
+                d=(row+0.5)*run
+                x=front+side*d
+                top=z+(row+1)*rise
+                s02.box((x,mid,(z+top)/2-.1),(run,width,top-z+.2),MAT_GRANITE_MID)
+                for y in (lo,hi):
+                    s02.box((x,y,top+.12),(run,.28,.43),MAT_GRANITE_LIGHT)
+                    if row%2==0:
+                        s02.box((x,y,top+.32),(.08,.08,.75),MAT_MULLION)
+                tint=(('A6353B_redwall' if row%4 else 'D7A84C_lacquer') if vip else
+                      ['22689A_lacquer','308596_lacquer','56B4BE_lacquer','C1DDE2_stucco'][row//3])
+                sections=4 if vip else 2
+                for j in range(sections):
+                    y=lo+(j+.5)*width/sections
+                    span=width/sections-1.8
+                    s02.box((x+.18*side,y,top+.082),(.54,span,.16),tint)
+                    s02.box((x+.4*side,y,top+.235),(.105,span,.295),tint)
+                for j in range(sections+1):
+                    y=lo+.58+j*(width-1.16)/sections
+                    s02.box((x-.29*side,y,top+.008),(.13,1.03,.018),MAT_MARK_YELLOW)
+            for target in (s02,solid):
+                target.box((rear,mid,(z+cap)/2+.31),(.28,width,cap-z+1.14),MAT_GRANITE_WARM)
+            s02.box((rear,mid,cap+.94),(.14,width,.08),MAT_MULLION)
+            for y in range(lo,hi,2):
+                s02.box((rear,y,cap+.61),(.07,.07,.69),MAT_MULLION)
+            if vip:
+                for k in range(-2,3):
+                    y=mid+k*11.2
+                    peak=(front+6.3,y,z+12.3)
+                    # Fabric sails span the entire podium. Scalloped eaves dip between ribs.
+                    edge=[]
+                    for j in range(32):
+                        a=j*pi/16
+                        edge.append((front+6.2+7.32*signed(cos(a),.48),y+5.6*signed(sin(a),.48),z+8.7-.52*cos(4*a)))
+                    s02.push([peak]+edge,[(0,j+1,(j+1)%32+1) for j in range(32)],MAT_WHITE_TRIM,True)
+                    s02.tube([edge[-1]]+edge,.085,MAT_GRANITE_LIGHT,6)
+                    for j in (4,12,20,28):
+                        s02.tube([edge[j],peak],.065,MAT_GRANITE_LIGHT,6)
+                    s02.tube([(rear,y,cap),(rear,y,z+8.1),peak],.145,MAT_MULLION,8)
+                    s02.tube([peak,(peak[0],y,z+13.35)],.06,MAT_MULLION,6)
+                    solid.box((front+6.2,y,z+8.49),(14.4,11.21,.36),MAT_GRANITE_DARK)
+                for by in (mid-14,mid-7,mid,mid+7,mid+14):
+                    s02.tube([(front-1.05,by,z+8.06),(front+3.5,by,z+9.75)],.09,MAT_MULLION,6)
+                s02.box((front-1.1,mid,z+8.01),(.24,31,1.26),MAT_LACQUER_RED)
+                s02.text('山 西 工 程 技 术 学 院',front-1.27,mid,z+8.03,14,MAT_WHITE_TRIM,-1,.03,front_font,-pi/2)
+north_field()
+
 place(
     s02, 'S02', '体育运动', [-45, 870, round(s02_z + 2.5, 2)],
-    '双创中心以北，用户确认北操场与地图西操场为同一场地。场地及西侧较东侧低约20米 [参考估算]，护坡边界与出入口 [待核实]。',
-    {'name':'北操场（西操场）','note':'北操场为用户确认称呼，西操场为档案地图名。','outline': records['S02']['poly'][:-1], 'outlineKind': 'osm_land'},
+    '双创中心以北，用户确认北操场与地图西操场为同一场地。东西两侧为阶梯看台，东侧主席台采用与东操场相近的五峰篷顶。场地及西侧比东侧低约 20 米 [参考估算]，排数与出入口 [待核实]。',
+    {'name':'北操场（西操场）','arrival':[-38.,856.,1.136],'access':[dict(id='S02-W',label='西看台',arrival=[-74.,881.,-1.45]),dict(id='S02-E',label='主席台',arrival=[-23.,871.,1.48])],'note':'北操场为用户确认称呼，西操场为档案地图名。','outline': records['S02']['poly'][:-1], 'outlineKind': 'osm_land'},
 )
 
 # S04 西篮球场 (+ Outdoor Ping-Pong Tables seen in video 03:39-03:41!)
@@ -2013,20 +2140,29 @@ place(f01,'F01','食堂餐饮',[117.5,824,round(f01_top+1.3,2)],
            access=[dict(id='F01-LIFT',label='扶梯口',arrival=[147.2,796.7,0.]),dict(id='F01-SIDE',label='侧餐厅',arrival=[107.6,783.8,0.])]))
 canteen_specs = [
 
-    ('F03', -156, 472, 34, 20, 2, '梦清苑餐厅', '中西生活区餐饮建筑（暖黄墙面配中国红挑檐与拱窗门厅示意体块，具体边界与层数 [待核实]）。'),
+    ('F03', -158, 485, 30, 52, 2, '梦清苑餐厅', '两层长楼，向北延至尚能 1 号公寓前。楼间距与餐厅轮廓 [参考估算]，立面和门位 [待核实]。'),
     ('F04', -78, 452, 30, 18, 3, '梦华苑餐厅', '中西生活区餐饮建筑（地图曾标后山综合楼一层，当前所在楼体边界与总层数 [待核实]）。'),
-    ('F05', -74, 546, 36, 21, 3, '学汇苑餐厅', '中西生活区餐饮楼。用户已确认二层为“小二楼”（H08，共用本楼不重复计栋），总层数与外廓 [待核实]。'),
+    ('F05', -72, 546, 48, 41, 3, '学汇苑餐厅', '主入口朝西，面向生活区南北道路。二层为“小二楼”（H08，共用本楼）。外廓 [参考估算]，总层数 [待核实]。'),
 ]
+# Wider forecourt and a side walk follow the long hall rather than cutting through it.
+stripe(-170,442,-146,442,-6.2,17.4,.07,MAT_PAVER_PATH)
+stripe(-138,445,-136.5,513,-2.35,2.35,.071,MAT_PAVER_PATH)
+stripe(-106,546,-96,546,-8.1,8.1,.078,MAT_PAVER_PATH)
 f05_top = 34.0
 for fid, fx_c, fy_c, fw, fd, flv, flbl, finfo in canteen_specs:
     fb = Batch()
-    fpoly = rect_poly(fx_c, fy_c, fw, fd, -0.025)
+    fpoly = rect_poly(fx_c, fy_c, fw, fd, 0 if fid=='F05' else -.025)
+    access={}
+    if fid=='F03':
+        access=dict(floor='两层',arrival=[-158.7,445,0.],note='用户确认两层及向尚能 1 号公寓延伸。模型长 52 米 [参考估算]。')
+    if fid=='F05':
+        access=dict(arrival=[-111.5,546,pi/2],note='用户确认西门及二层小二楼。建筑占地与层高 [参考估算]。')
     base_f, top_f = build_detailed_polygon_building(fb, fid, fpoly, flv, MAT_YELLOW_CANTEEN, 'canteen', flbl)
     if fid == 'F05':
         f05_top = top_f
     place(
         fb, fid, '食堂餐饮', [fx_c, fy_c, round(top_f + 1.3, 2)], finfo,
-        {'outline': fpoly, 'outlineKind': 'illustrative_poi', 'visualHeightEstimate': round(top_f - base_f, 2), 'heightStatus': '[参考估算]', 'measuredHeight': None},
+        {'outline': fpoly, 'outlineKind': 'illustrative_poi', 'visualHeightEstimate': round(top_f - base_f, 2), **access, 'heightStatus': '[参考估算]', 'measuredHeight': None},
     )
 
 # The storefronts share the lower street. Shop divisions remain illustrative.
@@ -2048,9 +2184,9 @@ for hid,cx,hw,description in [
 # ---------------------------------------------------------------------------
 # H08 小二楼 (User-confirmed 2F of F05 学汇苑餐厅)
 place(
-    None, 'H08', '食堂餐饮', [-74, 546, round(f05_top - 3.5, 2)],
+    None, 'H08', '食堂餐饮', [-72, 546, round(f05_top - 3.5, 2)],
     '用户确认位于 F05 学汇苑餐厅二层，共用学汇苑楼体与导览落点，不重复创建独立建筑。二层入口细部 [待核实]。',
-    {'parentAssetId': 'F05', 'outlineKind': 'indoor'},
+    {'parentAssetId':'F05','outlineKind':'indoor','arrival':[-111.5,546,pi/2]},
 )
 
 # The v0.3 point remains in the source archive. User correction overrides the overlap hypothesis.
@@ -2137,6 +2273,9 @@ def path_clearance(x,y):
                 or math.hypot(x+128,y-686)<12 or math.hypot(x+18,y-704)<6)
 
 def plant(x, y, kind, size, *, curated=False):
+    if (-182<x<-136 and 441<y<516 or -118<x<-44 and 519<y<571 or -110<x<20 and 790<y<948):
+        rng.random()
+        return
     if not curated and (-47 < x < 73 and 457 < y < 530 or 136 < x < 151 and 781 < y < 855):
         rng.random()
         return
@@ -2346,6 +2485,27 @@ for ax,ay,bx,by,n in [
         k=i/max(1,n-1)
         tx,ty=mix(ax,bx,k)+tree_rng.uniform(-.6,.6),mix(ay,by,k)+tree_rng.uniform(-.6,.6)
         new_tree(tx,ty,tree_rng.choice((0,0,1,2,3)),tree_rng.uniform(6.6,10.7))
+# Seeded glades and small groves alternate with open views along the axis.
+# Avoid paths and buildings, including the service and stadium approaches.
+avoid=[(-163,-48,283,423),(-129,20,727,970),(-265,-100,749,864),
+       (-272,-104,536,549),(-275,-104,574,585),(-189,-138,420,536),
+       (-24,27,15,462),(-116,85,432,617),(75,284,731,1012),
+       (-265,80,615,731),(-160,160,233,306),(19,175,309,378),
+       (15,162,24,211),(-108,-10,148,166),(-106,-10,189,202),
+       (50,221,478,735),(-320,-259,475,742),(-340,-230,290,479)]
+for _ in range(1130):
+    x0=tree_rng.uniform(-360,348)
+    y0=tree_rng.uniform(18,993)
+    for _ in range(5):
+        x=x0+tree_rng.gauss(0,9)
+        y=y0+tree_rng.gauss(0,9)
+        if any(a<x<b and c<y<d for a,b,c,d in avoid):continue
+        if abs(height(x+2,y)-height(x-2,y))+abs(height(x,y+2)-height(x,y-2))>1.9:continue
+        new_tree(x,y,tree_rng.choice((0,0,0,1,2,3)),tree_rng.uniform(6.6,11.2))
+for tx in (-17,18):
+    for ty in range(39,401,9):
+        if min(abs(ty-p) for p in (108,151,159,198,241,270,313,358))<7:continue
+        new_tree(tx+.038*min(ty,240),ty,tree_rng.choice((0,0,2,3)),tree_rng.uniform(6.7,9.9))
 print('TREE COUNT',len(tree_spots))
 props = Batch()
 
@@ -2678,6 +2838,7 @@ data = {
     'backdrop': backdrop,
     'parkPaths': garden_paths[6:],
     'coordinates': 'local east, north, up, metres',
+    'scenicRise':'南门至崇德 10B 方向加强坡感，额外抬升至多 20 米，属艺术处理 [参考估算]，非实测高程。',
     'source': 'ESA WorldCover 2021 v200 / OSM / campus v0.3 & v0.4 full 77-item archive / Terrarium z13 / video visual details [参考估算]',
     'gradeSample': [[i, round(height(0, i), 3)] for i in range(0, 1001, 20)],
 }
