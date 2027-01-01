@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react'
-import { SHOW_SECONDS, type Festival } from './festival'
+import { SHOW_SECONDS, showAct, wish, verse, type Festival } from './festival'
 import './show.css'
 
 export function ShowControls({ show, close }: { show: Festival; close: () => void }) {
@@ -26,6 +26,14 @@ export function ShowControls({ show, close }: { show: Festival; close: () => voi
       if (bar.current) {
         bar.current.style.transform = 'scaleX(' + show.time / SHOW_SECONDS + ')'
         bar.current.dataset.seconds = show.time.toFixed(2)
+        const act = showAct(show.time)
+        if (bar.current.dataset.act !== act) {
+          bar.current.dataset.act = act
+          bar.current.setAttribute(
+            'aria-label',
+            act === 'sky' ? '新年烟花秀' : act === 'wish' ? '2027，' + wish : verse.join(''),
+          )
+        }
       }
       if (show.time >= SHOW_SECONDS) {
         if (status !== 'ended') set('ended')
@@ -78,7 +86,7 @@ export function ShowControls({ show, close }: { show: Festival; close: () => voi
           {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
         </button>
         <div className="showTrack">
-          <div className="showBar" ref={bar} />
+          <div className="showBar" ref={bar} role="status" aria-live="polite" />
         </div>
         <button onClick={toggle}>
           {end ? <RotateCcw size={16} /> : show.paused ? <Play size={16} /> : <Pause size={16} />}

@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
 import { EAST, NORTH, ports, portraitTier, numberStars, score, finale } from './festival'
+import { makeSkyWriting } from './SkyWriting'
 import type { Game } from './game'
 
 const vertex = /* glsl */ `
@@ -52,7 +53,7 @@ void main(){
   }else if(kind<2.5){
     power=sin(3.14159*life);
   }else{
-    power=norm*twinkle*smoothstep(.0,.15,age)*(1.-smoothstep(.84,1.,life));
+    power=norm*twinkle*smoothstep(.0,.15,age)*(1.-smoothstep(9.8,10.,uTime));
   }
 }`
 const fragment = /* glsl */ `
@@ -98,7 +99,8 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
   let s = 2027
   const rand = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
   const jitter = () => rand() - 0.5
-  const data: number[] = []
+  // Only draw the one-second birth cohorts whose particle lifetimes intersect this frame.
+  const cohorts = Array.from({ length: 14 }, () => ({ start: Infinity, end: 0, data: [] as number[] }))
   function ray(
     o: V,
     v: V,
@@ -113,7 +115,10 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
     delay = 0,
     segment = 0,
   ) {
-    data.push(
+    const b = cohorts[Math.max(0, Math.min(cohorts.length - 1, Math.floor(t + delay)))]
+    b.start = Math.min(b.start, t + delay)
+    b.end = Math.max(b.end, t + delay + life)
+    b.data.push(
       ...o,
       ...v,
       rgb[0] * gain,
@@ -176,7 +181,7 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
   for (const [t, offset, h, radius, c, style, depth] of tall ? [...score, ...portraitTier] : score) {
     const peripheral = tall && Math.abs(offset) > 112
     const x = peripheral ? offset * 0.912 : offset
-    const r = peripheral ? radius * 0.84 : radius
+    const r = radius * (peripheral ? 0.86 : tall && h > 260 ? 1.03 : t < 7.4 ? 1.23 : 1.08)
     const color = palette[c]
     const pos: V = [EAST + depth, h, -NORTH + x]
     lift(T.MathUtils.clamp(Math.round(x / 18) + 6, 0, 12), pos, t, 0.67 + r / 480, gold)
@@ -212,7 +217,17 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
       const speed = r * (1.71 + rand() * (ring ? 0.07 : 0.32)) * (inner ? 0.54 : 1)
       const v: V = [depthDir * speed, dy * speed + 8, dz * speed]
       const life = (willow ? 2.34 : palm ? 1.48 : 1.19) * (0.75 + rand() * 0.44)
-      const hue = inner ? (c === 0 ? coral : pearl) : rand() < 0.12 ? pearl : color
+      // Jewel-coloured inner petals inside a larger, contrasting corona.
+      const accent = [coral, gold, sky, orchid, aqua, coral, sky][c]
+      const hue = inner
+        ? i % 2 === 0
+          ? accent
+          : pearl
+        : rand() < 0.12
+          ? pearl
+          : style === 3 && i % 4 === 1
+            ? accent
+            : color
       const start = t + rand() * 0.032,
         drag = willow ? 1.78 : 1.47,
         g = willow ? 32 : 21
@@ -261,12 +276,17 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
       }
     }
   }
-  // Sweep a fan of comet fountains across the line in three movements.
+  // Sweep a fan of comet fountains across the line in counterpoint with the aerial shells.
   for (const [t, gain] of [
     [0, 1],
-    [3.28, 0.83],
+    [1.72, 0.96],
+    [3.28, 0.94],
+    [4.91, 1.06],
     [6.53, 1.08],
-    [8.51, 0.87],
+    [8.39, 0.92],
+    [9.59, 1],
+    [10.78, 0.94],
+    [12.25, 1.21],
   ]) {
     for (let i = 0; i < 13; i++) {
       const loc: V = [EAST, levels[i] + 2.7, ports[i][1]]
@@ -275,7 +295,20 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
       for (let j = 0; j < n; j++) {
         const v: V = [jitter() * 9, (51 + rand() * 61) * gain, ((i - 6) * 4.2 + jitter() * 23) * gain]
         const life = 0.62 + rand() * 0.63
-        ray(loc, v, start + rand() * 0.2, life, 0.86, 64, j % 6 === 0 ? pearl : gold, 1.47, 1.07, 0, 0, 0.126)
+        ray(
+          loc,
+          v,
+          start + rand() * 0.2,
+          life,
+          0.86,
+          64,
+          j % 6 === 0 ? pearl : j % 4 === 1 ? (i % 2 ? amber : coral) : gold,
+          1.47,
+          1.07,
+          0,
+          0,
+          0.126,
+        )
       }
       ray(loc, [0, 6, 0], start, 0.9, 0, 0, amber, 1.35, 19, 1)
     }
@@ -322,19 +355,6 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
         )
     }
   }
-  const geo = new T.InstancedBufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
-  geo.setIndex([0, 1, 2, 0, 2, 3])
-  const buf = new T.InstancedInterleavedBuffer(new Float32Array(data), 17, 1)
-  geo.instanceCount = buf.count
-  for (const [n, offset, count] of [
-    ['origin', 0, 3],
-    ['impulse', 3, 3],
-    ['pigment', 6, 3],
-    ['arc', 9, 4],
-    ['trail', 13, 4],
-  ] as const)
-    geo.setAttribute(n, new T.InterleavedBufferAttribute(buf, count, offset))
   const mat = new T.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
@@ -344,10 +364,63 @@ function sparks(levels: number[], small: boolean, tall: boolean) {
     blending: T.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uHeight: { value: 900 } },
   })
-  const field = new T.Mesh(geo, mat)
-  field.frustumCulled = false
-  field.renderOrder = 12
-  return field
+  // Fine, short-lived cinders drifting away from the inscription.
+  for (let i = 0; i < (small ? 240 : 480); i++) {
+    const isWish = i % 3 === 0
+    const width = isWish ? 89 : 77
+    const t = isWish ? 8.08 + rand() * 1.32 : 10.18 + rand() * 2.72
+    const side = jitter() * 2
+    const from: V = [EAST - 13, (isWish ? 105 : 125) + jitter() * 8, -NORTH + side * width]
+    ray(
+      from,
+      [jitter() * 3, -rand() * 5, side * 4 + jitter() * 4],
+      t,
+      0.44 + rand() * 0.72,
+      1,
+      19,
+      i % 5 === 0 ? pearl : gold,
+      0.32 + rand() * 0.65,
+      0.42 + rand() * 0.55,
+      0,
+      0,
+      0.033,
+    )
+  }
+  const group = new T.Group()
+  const batches: Array<{ field: T.Mesh; start: number; end: number }> = []
+  for (const { start, end, data } of cohorts) {
+    if (!data.length) continue
+    const geo = new T.InstancedBufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
+    geo.setIndex([0, 1, 2, 0, 2, 3])
+    const buf = new T.InstancedInterleavedBuffer(new Float32Array(data), 17, 1)
+    geo.instanceCount = buf.count
+    for (const [n, offset, count] of [
+      ['origin', 0, 3],
+      ['impulse', 3, 3],
+      ['pigment', 6, 3],
+      ['arc', 9, 4],
+      ['trail', 13, 4],
+    ] as const)
+      geo.setAttribute(n, new T.InterleavedBufferAttribute(buf, count, offset))
+    const field = new T.Mesh(geo, mat)
+    field.frustumCulled = false
+    field.renderOrder = 12
+    group.add(field)
+    batches.push({ field, start, end })
+  }
+  return {
+    group,
+    update(time: number, height: number) {
+      mat.uniforms.uTime.value = time
+      mat.uniforms.uHeight.value = height
+      for (const b of batches) b.field.visible = time >= b.start && time < b.end
+    },
+    dispose() {
+      for (const b of batches) b.field.geometry.dispose()
+      mat.dispose()
+    },
+  }
 }
 
 function makeRow(game: Game) {
@@ -406,6 +479,8 @@ export function FestivalRow({ game }: { game: Game }) {
 }
 export function Fireworks({ game }: { game: Game }) {
   const tall = useThree((s) => s.size.width / s.size.height < 0.76)
+  const writing = useMemo(() => makeSkyWriting(tall), [tall])
+  useEffect(() => () => writing.dispose(), [writing])
   const shots = useMemo(
     () =>
       sparks(
@@ -417,17 +492,20 @@ export function Fireworks({ game }: { game: Game }) {
   )
   useEffect(
     () => () => {
-      shots.geometry.dispose()
-      shots.material.dispose()
+      shots.dispose()
     },
     [shots],
   )
   useFrame(({ gl }) => {
     const show = game.festival
     if (!document.hidden) show.advance(performance.now())
-    const u = shots.material.uniforms
-    u.uTime.value = show.time
-    u.uHeight.value = gl.domElement.height
+    writing.update(show.time)
+    shots.update(show.time, gl.domElement.height)
   }, -2)
-  return <primitive object={shots} />
+  return (
+    <>
+      <primitive object={shots.group} />
+      <primitive object={writing.group} />
+    </>
+  )
 }

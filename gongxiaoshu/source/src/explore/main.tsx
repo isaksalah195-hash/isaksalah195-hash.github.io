@@ -667,7 +667,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
       {ready && !studio && !showing && panel !== 'tour' && (
         <>
           <div className="hud">
-            {!menu && !panel && <button className="skyInvite" aria-label="观看新年烟花秀" title="10 秒烟花秀 · 东操场上空" onClick={()=>{
+            {!menu && !panel && <button className="skyInvite" aria-label="观看新年烟花秀" title="13 秒烟花秀 · 东操场上空" onClick={()=>{
               open('show')
               if(!game.festival.still && !game.festival.sound)game.festival.mute()
             }}><Sparkles size={17}/>烟花秀<small>2027</small></button>}
