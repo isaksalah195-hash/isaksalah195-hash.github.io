@@ -1,5 +1,7 @@
 import {
   Box3,
+  BoxGeometry,
+  CylinderGeometry,
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
@@ -53,10 +55,10 @@ export type Atlas = {
   roads: Vec2[][]
 }
 
-function accelerate(group: Object3D) {
+function accelerate(group: Object3D, props?:Object3D) {
   const verts: number[] = []
   const v = new V()
-  group.traverse((obj) => {
+  const add=(obj:Object3D) => {
     const m = obj as Mesh
     if (!m.isMesh) return
     const {
@@ -67,10 +69,18 @@ function accelerate(group: Object3D) {
       v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(m.matrixWorld)
       verts.push(v.x, v.y, v.z)
     }
-  })
+  }
+  group.traverse(add)
+  const split=verts.length/3
+  props?.traverse(add)
   if (!verts.length) throw new Error('碰撞网格缺失')
   const geo = new BufferGeometry()
   geo.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3))
+  // Separate BVH roots keep the original triangle traversal order at remote stair/terrain seams.
+  if(verts.length/3>split) {
+    geo.addGroup(0,split,0)
+    geo.addGroup(split,verts.length/3-split,1)
+  }
   return new MeshBVH(geo)
 }
 export class Navigator {
@@ -119,10 +129,24 @@ export class Navigator {
   private cameraProbeDistance = 0
   private cameraProbeLimit = 0
   private wasWalkable = true
-  constructor(collision: Object3D) {
+  constructor(collision: Object3D, props: readonly (readonly [number,number])[] = []) {
     collision.updateMatrixWorld(true)
     this.ground = accelerate(collision.getObjectByName('Ground')!)
-    this.solid = accelerate(collision.getObjectByName('Solids')!)
+    // Optional seasonal fixtures are colliders, never permanent campus records.
+    const extra = new Object3D()
+    if (props.length) {
+      const base = new BoxGeometry(3.1, 1.8, 3.1)
+      const barrel = new CylinderGeometry(.65,.7,2.45,12)
+      for (const [x,z] of props) {
+        const y = this.floor(x,z)
+        const a = new Mesh(base), b = new Mesh(barrel,a.material)
+        a.position.set(x,y-.59,z); b.position.set(x,y+1.52,z)
+        extra.add(a,b)
+      }
+      extra.updateMatrixWorld()
+    }
+    this.solid = accelerate(collision.getObjectByName('Solids')!, extra)
+    // These short-lived CPU meshes are copied into the BVH, never uploaded.
   }
   floor(x: number, z: number, ceiling = 340) {
     this.ray.origin.set(x, ceiling, z)
@@ -365,3 +389,4 @@ export class Navigator {
     return target
   }
 }
+

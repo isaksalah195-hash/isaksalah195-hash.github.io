@@ -41,6 +41,7 @@ import {
   Map as MapIcon,
 } from 'lucide-react'
 import * as T from 'three'
+import { ShowControls } from './ShowControls'
 import Lite from './Lite'
 import { liteURL, pack, prepareWeb } from './delivery'
 import { Game, asset, loadGame, clips, day, type Panel, type Screen } from './game'
@@ -467,6 +468,11 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
       game.highlight('')
       game.pointer.x = 3
       game.viewDirty = true
+      if(game.panel==='show' && kind!=='show') game.festival.stop()
+      if(kind==='show') {
+        game.festival.replay()
+        if(game.festival.still) game.festival.paused=true
+      }
       if (kind === 'tour') {
         game.tour.paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         game.tour.seek(0)
@@ -496,6 +502,13 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
     return () => document.removeEventListener('fullscreenchange', fullscreen)
   }, [game, open])
 
+  const openedShow=useRef(false)
+  useEffect(()=>{
+    if (!ready || openedShow.current || new URL(location.href).searchParams.get('show')!=='2027') return
+    openedShow.current=true
+    open('show')
+  },[ready,open])
+  useEffect(()=>()=>game.festival.stop(),[game])
   // Background music: subscribe to the manager and keep it in sync with the UI.
   useEffect(() => {
     const unsubscribe = music.subscribe(setMusicState)
@@ -592,7 +605,8 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
 
   const top = game.overhead
   // The studio renders just the mascot. Use a sharp preview even during recovery.
-  const dpr = studio && mode !== 'fast'
+  const showing=panel==='show'
+  const dpr = showing && mode!=='fast' ? Math.min(1.65,devicePixelRatio,Math.sqrt(1280000/Math.max(1,size[0]*size[1]))) : studio && mode !== 'fast'
     ? Math.min(1.6, Math.max(1, devicePixelRatio), Math.sqrt(2600000 / Math.max(1, size[0] * size[1])))
     : renderRatio(mode, level, size[0], size[1], devicePixelRatio)
   const pointer = !!hover
@@ -613,7 +627,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
       >
         <World
           game={game}
-          index={light}
+          index={showing?2:light}
           mode={mode === 'auto' && level === 0 && !studio && !top && panel !== 'tour' ? 'fast' : mode}
           collectedStamps={collectedStamps}
           stampGuide={stampGuide}
@@ -630,7 +644,7 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
       className={(studio ? 'studio' : 'explore') + (compact ? ' compact' : '')}
       data-cache={offline ? 'ready' : 'online'}
       data-camera={screen.angle.toFixed(3) + ',' + game.nav.distance.toFixed(2)}
-      data-mode={studio ? 'studio' : top ? 'overview' : screen.anim}
+      data-mode={showing?'show': studio ? 'studio' : top ? 'overview' : screen.anim}
       data-location={loc.id}
       data-quality={mode}
       data-pos={[screen.x, screen.h, screen.n].map((x) => x.toFixed(3)).join(',')}
@@ -649,9 +663,14 @@ function App({ game, save }: { game: Game; save?: () => Promise<boolean> }) {
           onExit={close}
         />
       )}
-      {ready && !studio && panel !== 'tour' && (
+      {ready && showing && <ShowControls show={game.festival} close={close} />}
+      {ready && !studio && !showing && panel !== 'tour' && (
         <>
           <div className="hud">
+            {!menu && !panel && <button className="skyInvite" aria-label="观看新年烟花秀" title="10 秒烟花秀 · 东操场上空" onClick={()=>{
+              open('show')
+              if(!game.festival.still && !game.festival.sound)game.festival.mute()
+            }}><Sparkles size={17}/>烟花秀<small>2027</small></button>}
             <VoiceGuide hidden={menu || !!panel || top} />
             {compact && menu && <button className="dismiss" aria-label="收起菜单" onClick={()=>setMenu(false)} />}
             <header>
@@ -1243,7 +1262,7 @@ function Splash({ error = '', label = '正在准备工小书与全校三维实�
         </>
       )}
       {pack && (slow || error || wechat) && (
-        <a className="liteLink" href={alternate}>{pack.onlineOnly ? '改用三维主站' : '改用三维备用站'}</a>
+        <a className="liteLink" href={alternate + (pack ? '?release='+pack.version.replace('-wix','') + (new URL(location.href).searchParams.get('show')==='2027'?'&show=2027':'') : '')}>{pack.onlineOnly ? '改用三维主站' : '改用三维备用站'}</a>
       )}
       {wechat && (slow || error) && <p>如果微信内无法打开，可点右上角菜单，选择在浏览器中打开。</p>}
     </div>

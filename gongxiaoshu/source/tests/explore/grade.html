@@ -3,6 +3,7 @@
 <script type="module">
   import { loadGame } from '../../src/explore/game.ts'
 
+  import { ports } from '../../src/explore/festival.ts'
   const out = document.getElementById('log')
   function check(ok, msg) {
     if (!ok) throw Error(msg)
@@ -71,6 +72,10 @@
       walk([a,b],'approach '+b)
       walk([b,a],'return '+a)
     }
+    const heights=ports.map(([x,z])=>n.floor(x,z))
+    check(heights.every(h=>h>-35 && h<120),'east row elevations '+heights.map(h=>h.toFixed(1)).join(','))
+    check(ports.every(([x,z])=>!n.teleport({id:'row',spawn:[x,-z],yaw:0})),'all festival fixtures solid')
+    check(ports.slice(1).every(([x,z])=>n.teleport({id:'gap',spawn:[x,-z+9],yaw:0})),'passages clear')
     check(worst<.14,'max vertical travel per tick '+worst.toFixed(4))
     document.body.dataset.done = out.textContent.includes('FAIL')?'failed':'passed'
   } catch (e) {

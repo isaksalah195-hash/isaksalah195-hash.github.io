@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { addAfterEffect, useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
+import { Fireworks,FestivalRow } from './Fireworks'
 import { Sky } from 'three/examples/jsm/objects/Sky.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
@@ -16,6 +17,7 @@ import { cityNightUniform } from './materials'
 import { buildCampusAtmosphere } from './atmosphere'
 import { buildStampQuest, type CampusStamp } from './gameplay'
 
+const flashTint=new T.Color('#ffab66')
 const groundShadow = `varying vec2 vUv;
 void main(){float a=1.-smoothstep(.05,.48,length(vUv-.5));gl_FragColor=vec4(.015,.045,.11,a*.44);}`
 const vertex = `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
@@ -286,6 +288,7 @@ function Atmosphere({
   stampGuide: boolean
   onCollectStamp: (stamp: CampusStamp) => void
 }) {
+  const show=game.panel==='show'
   const avatarShadow = useRef<boolean | null>(null)
   const prior = useRef('')
   const lastSun = useRef(new T.Vector3())
@@ -343,6 +346,7 @@ function Atmosphere({
 
   const nightUniforms = useMemo(
     () => ({
+      uFlash:{ value: 0 },
       topColor: { value: new T.Color(day[2].sky) },
       bottomColor: { value: new T.Color(day[2].horizon) },
     }),
@@ -417,7 +421,7 @@ function Atmosphere({
     const elapsed = clock.elapsedTime
     const dt = Math.min(delta, 0.05)
     atmosphere.update(elapsed, dt, index, studio)
-    if (game.ridingShuttle && !studio && !game.overhead) {
+    if (game.ridingShuttle && !show && !studio && !game.overhead) {
       const syaw = atmosphere.shuttleYaw()
       game.nav.position.set(atmosphere.shuttlePos.x, atmosphere.shuttlePos.y + 0.62, atmosphere.shuttlePos.z)
       game.nav.face = syaw
@@ -431,7 +435,7 @@ function Atmosphere({
       game.nearShuttle = nearBus
       game.updateHUD()
     }
-    stampQuest.update(elapsed, dt, studio, onCollectStamp)
+    stampQuest.update(elapsed, dt, studio || show, onCollectStamp)
     if (flameLight.current) {
       flameLight.current.intensity = index === 2 ? 58 + Math.sin(elapsed * 2.6) * 12 : index === 1 ? 24 : 0
     }
@@ -440,9 +444,11 @@ function Atmosphere({
       playerNightLight.current.intensity = !studio && index === 2 ? 18 : !studio && index === 1 ? 7 : 0
     }
     const touring = game.panel === 'tour'
-    const overhead = (game.overhead || touring) && !studio
+    const overhead = (game.overhead || touring || show) && !studio
     const fullAerial = overhead && (touring ? camera.position.y > 250 : game.overheadMode === 'full')
-    if (touring) {
+    if (show) {
+      target.position.set(179,41,-616)
+    } else if (touring) {
       target.position.copy(game.tour.aim)
     } else if (overhead) {
       target.position.set(fullAerial ? 10 : -18, fullAerial ? 35 : 23, fullAerial ? -490 : -210)
@@ -456,6 +462,19 @@ function Atmosphere({
       target.position.y + arr[1] * lightScale,
       target.position.z + arr[2] * lightScale,
     )
+    const flash=show?game.festival.light():0
+    dir.current.intensity=studio?1.85:show?.42+1.28*flash:preset.j
+    dir.current.color.set(preset.sun)
+    if(show) dir.current.color.lerp(flashTint,flash*.82)
+    nightUniforms.uFlash.value=flash
+    if(show && flameLight.current){
+      flameLight.current.position.set(217,103,-616)
+      flameLight.current.distance=255
+      flameLight.current.intensity=168+flash*560
+    } else if(flameLight.current && flameLight.current.distance!==75) {
+      flameLight.current.position.set(0,game.place('L01')!.anchor[2]-4.5,-270)
+      flameLight.current.distance=75
+    }
     const sc = dir.current.shadow.camera as T.OrthographicCamera
     const desiredExtent = studio ? 3.2 : fullAerial ? 520 : overhead ? 245 : 68
     const desiredFar = studio ? 40 : fullAerial ? 1650 : overhead ? 840 : 260
@@ -504,7 +523,7 @@ function Atmosphere({
       <color attach="background" args={[studio ? '#e7f2ff' : preset.horizon]} />
       <fogExp2
         attach="fog"
-        args={[preset.fog, studio ? 0 : game.panel === 'tour' || game.overhead ? 0.00028 : 0.00097]}
+        args={[preset.fog, studio ? 0 : show ? .00104 : game.panel === 'tour' || game.overhead ? 0.00028 : 0.00097]}
       />
       <hemisphereLight args={[preset.fill, preset.ground, studio ? 1.55 : preset.i]} />
       <directionalLight
@@ -532,19 +551,24 @@ function Atmosphere({
           depthWrite={false}
           uniforms={nightUniforms}
           vertexShader={`varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
-          fragmentShader={`uniform vec3 topColor;uniform vec3 bottomColor;varying vec3 vDir;
+          fragmentShader={`uniform float uFlash;uniform vec3 topColor;uniform vec3 bottomColor;varying vec3 vDir;
           float starHash(vec3 p){p=fract(p*318.31);p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
           void main(){
-            float h=vDir.y;
+            vec3 dir=normalize(vDir);float h=dir.y;
             vec3 col=mix(bottomColor,topColor,pow(smoothstep(-.06,.52,h),.68));
             // Subtle warm amber Yangquan valley urban glow along the low horizon
             float cityGlow = pow(clamp(1.0 - abs(h - 0.015) * 6.2, 0.0, 1.0), 2.2);
-            col += vec3(0.36, 0.21, 0.09) * cityGlow * 0.65;
-            vec3 cell=floor(vDir*240.);
-            vec3 f=fract(vDir*240.)-0.5;
+            col += vec3(0.16, 0.066, 0.046) * cityGlow * 0.5;
+            vec3 cell=floor(dir*178.);
+            vec3 f=fract(dir*178.)-0.5;
             float st=starHash(cell);
             float d=length(f);
-            if(h>0.06 && st>0.991) col += vec3(0.80,0.88,1.0)*smoothstep(0.24,0.02,d)*smoothstep(0.06,0.32,h)*1.45;
+            if(h>0.06 && st>0.991) col += vec3(0.80,0.88,1.0)*(1.-smoothstep(0.015,0.19,d))*smoothstep(0.06,0.32,h)*1.45;
+            // A dim second star field and transient haze over the eastern horizon.
+            vec2 stars=dir.zy*382.;
+            float flick=starHash(vec3(floor(stars),1.));
+            col+=vec3(.23,.32,.45)*step(.987,flick)*(1.-smoothstep(.015,.33,length(fract(stars)-.5)))*smoothstep(.12,.6,h);
+            col+=vec3(.045,.014,.011)*uFlash*max(dir.x,0.)*(1.-smoothstep(.12,.61,h));
             gl_FragColor=vec4(col,1.);
             #include <colorspace_fragment>
           }`}
@@ -681,7 +705,7 @@ export default function World({
           ? 47
           : 49
     const near = game.panel === 'tour' ? 0.75 : game.overhead ? 1.7 : game.nav.arm < 1 ? 0.038 : 0.105
-    if (cam.fov !== fov || cam.near !== near) {
+    if (game.panel !== 'show' && (cam.fov !== fov || cam.near !== near)) {
       cam.near = near
       cam.fov = fov
       cam.updateProjectionMatrix()
@@ -709,6 +733,8 @@ export default function World({
     <>
       <primitive object={game.scene} visible={!studio} />
       <primitive object={game.player} />
+      <FestivalRow game={game}/>
+      {game.panel==='show' && <Fireworks game={game}/> }
       <Atmosphere
         game={game}
         index={studio ? 0 : index}
@@ -717,7 +743,7 @@ export default function World({
         stampGuide={stampGuide}
         onCollectStamp={onCollectStamp}
       />
-      {mode === 'photo' && !studio && <PostFX index={index} />}
+      {mode === 'photo' && !studio && game.panel!=='show' && <PostFX index={index} />}
     </>
   )
 }

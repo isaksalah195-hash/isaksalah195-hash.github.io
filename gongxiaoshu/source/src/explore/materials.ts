@@ -753,14 +753,16 @@ export function makeCityDistrictMaterial(baseColor: T.Color): T.MeshLambertMater
           vec2 bldgSeed = floor(vCityWorldPos.xz / 24.0);
           float bldgBias = cityHash(bldgSeed + 17.3) * 0.25;
           float rnd = cityHash(cellIdE + bldgSeed * 13.7);
-          float lit = step(0.46 - bldgBias, rnd);
+          float lit = step(0.80 - bldgBias, rnd);
           float inWinE = step(0.17, cellUvE.x) * step(cellUvE.x, 0.83) * step(0.25, cellUvE.y) * step(cellUvE.y, 0.77);
           // Warm residential amber, soft cream-white, and occasional cool-white office rooms
           float tone = cityHash(cellIdE * 1.9 + 5.1);
-          vec3 warmCol = mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.90, 0.68), smoothstep(0.15, 0.78, tone));
+          vec3 warmCol = mix(vec3(1.0, 0.38, 0.073), vec3(1.0, 0.77, 0.46), smoothstep(0.15, 0.78, tone));
           vec3 winCol = tone > 0.86 ? vec3(0.74, 0.89, 1.0) : warmCol;
-          float intensity = (0.75 + 0.65 * cityHash(cellIdE + 91.2)) * uCityNight;
-          totalEmissiveRadiance += winCol * inWinE * lit * isWallE * intensity * 1.55;
+          float dist = length(vCityWorldPos - cameraPosition);
+          float intensity = (0.055 + 0.69 * pow(cityHash(cellIdE + 91.2), 3.)) * uCityNight;
+          intensity *= mix(1.,.28,smoothstep(195.,1100.,dist));
+          totalEmissiveRadiance += winCol * inWinE * lit * isWallE * intensity * .88;
         }`,
       )
   }

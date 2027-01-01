@@ -1,0 +1,166 @@
+.hud .skyInvite,
+.celebrate button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 650;
+  height: 42px;
+  line-height: 1.1;
+  white-space: nowrap;
+  border-radius: 24px;
+  border: 1px solid #ebcf8a96;
+  padding: 0 15px;
+  color: #fff1c6;
+  background: linear-gradient(115deg, #12264c, #402b5f);
+  box-shadow: 0 4px 20px #0a182a38;
+}
+.hud .skyInvite {
+  position: absolute;
+  top: calc(var(--pad) + 105px);
+  left: var(--pad);
+  z-index: 2;
+}
+.hud .skyInvite svg {
+  color: #ffd677;
+}
+.hud .skyInvite small {
+  font: 600 12px system-ui;
+  color: #ffcf79;
+}
+.hud .skyInvite:hover,
+.celebrate button:hover {
+  background: #55367a;
+  color: white;
+}
+.hud.compact .skyInvite,
+.compact .hud .skyInvite {
+  top: calc(185px + var(--top));
+  left: calc(12px + var(--left));
+  padding: 0 12px;
+  height: 40px;
+  font-size: 13px;
+}
+.compact .skyInvite small {
+  display: none;
+}
+.celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  color: #fff9e1;
+  touch-action: none;
+  background: linear-gradient(#040d2480, transparent 17%, transparent 79%, #02081894);
+  text-shadow: 0 1px 4px #030619;
+}
+.showHeading,
+.celebrate .dismissShow {
+  position: absolute;
+  top: calc(18px + var(--top));
+}
+.showHeading {
+  left: calc(22px + var(--left));
+  display: grid;
+  gap: 4px;
+}
+.showHeading span {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #ffe4aa;
+}
+.showHeading b {
+  font-size: 21px;
+  letter-spacing: 0.13em;
+}
+.celebrate .dismissShow {
+  right: calc(18px + var(--right));
+  background: #081731b5;
+  border: 1px solid #ffffff42;
+  color: white;
+}
+.showPanel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(27px + var(--foot));
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  background: #081731c9;
+  border: 1px solid #ffedc64a;
+  border-radius: 30px;
+  padding: 2px;
+}
+.showPanel button {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0 13px;
+  height: 42px;
+  font-size: 13px;
+}
+.showPanel small {
+  position: absolute;
+  bottom: 60px;
+  width: 100%;
+  text-align: center;
+}
+.showTrack {
+  height: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #cedcf34d;
+  width: clamp(96px, 22vw, 270px);
+}
+.showBar {
+  height: 100%;
+  background: linear-gradient(90deg, #f59656, #fff0b7);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+.showCredits {
+  position: absolute;
+  bottom: calc(5px + var(--foot));
+  left: 0;
+  width: 100%;
+  text-align: center;
+  line-height: 1.1;
+  font-size: 9px;
+  color: #ffffffcf;
+}
+@media (max-height: 570px) {
+  .compact .hud .skyInvite {
+    top: calc(67px + var(--top));
+    left: calc(120px + var(--left));
+  }
+  .showHeading span {
+    display: none;
+  }
+  .showHeading b {
+    font-size: 16px;
+  }
+  .celebrate .dismissShow,
+  .showHeading {
+    top: calc(10px + var(--top));
+  }
+  .showPanel {
+    bottom: calc(18px + var(--foot));
+  }
+  .showPanel button,
+  .celebrate .dismissShow {
+    height: 35px;
+  }
+}
+@media (max-width: 480px) {
+  .showCredits {
+    font-size: 8px;
+  }
+  .showHeading {
+    left: 15px;
+  }
+  .showHeading b {
+    font-size: 18px;
+  }
+}

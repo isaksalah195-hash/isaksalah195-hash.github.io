@@ -14,6 +14,7 @@ import {
 } from './materials'
 import { ViewRanges } from './ranges'
 import { Pose, farBuilding, updateDetail, type Detail, type Quality } from './performance'
+import { aimShow, Festival, ports } from './festival'
 import { Flight } from './flight'
 
 export const clips: Clip[] = ['Idle', 'Walk', 'Run', 'Jump', 'Fly_Idle', 'Fly_Move']
@@ -96,7 +97,7 @@ const boundsOf = (p: Place) => {
   return b
 }
 
-export type Panel = 'guide' | 'studio' | 'map' | 'place' | 'directory' | 'tour' | 'stamps' | ''
+export type Panel = 'guide' | 'studio' | 'map' | 'place' | 'directory' | 'tour' | 'stamps' | 'show' | ''
 export type Screen = {
   x: number
   n: number
@@ -112,6 +113,7 @@ export type Screen = {
 }
 
 export class Game {
+  festival = new Festival()
   tour = new Flight()
   photoResult = (_ok: boolean) => {}
   nav: Navigator
@@ -181,7 +183,7 @@ export class Game {
     animations: T.AnimationClip[],
     surfaces: SurfaceMaps,
   ) {
-    this.nav = new Navigator(collision)
+    this.nav = new Navigator(collision,ports)
     this.materials = new MaterialLibrary(data, surfaces)
     this.bounds = data.places.map(boundsOf)
     this.garden = garden(data, surfaces, (x, z) => this.nav.floor(x, z))
@@ -609,7 +611,9 @@ export class Game {
         this.leftover -= tick
       }
     }
-    if (this.panel === 'tour') {
+    if (this.panel === 'show') {
+      aimShow(camera,this.festival.time,this.festival.still)
+    } else if (this.panel === 'tour') {
       this.tour.update(camera, delta)
     } else if (studio) {
       camera.position.set(0, 0.89, this.studioDist)
@@ -653,7 +657,7 @@ export class Game {
       }
       m.opacity = opacity
     })
-    this.player.visible = opacity > 0.02 && this.panel !== 'tour'
+    this.player.visible = this.panel !== 'show' && opacity > 0.02 && this.panel !== 'tour'
     this.clouds.position.set(camera.position.x, 0, camera.position.z)
     this.since += dt
     if (this.since >= 0.12 || this.viewDirty) {
@@ -668,7 +672,7 @@ export class Game {
       if (moved && !studio) {
         this.ranges.update(
           camera,
-          this.overhead || this.panel === 'tour' || this.quality === 'photo' || camera.position.y > 93,
+          this.overhead || this.panel === 'show' || this.panel === 'tour' || this.quality === 'photo' || camera.position.y > 93,
           dirty,
         )
         for (const detail of this.details)
@@ -773,7 +777,7 @@ export class Game {
         }
         return
       }
-      if (this.panel === 'tour') return
+      if (this.panel === 'show' || this.panel === 'tour') return
       if (!this.panel && e.code === 'KeyT' && !e.repeat) {
         this.setPanel('tour')
         return
